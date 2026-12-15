@@ -23,6 +23,45 @@ const SVG_VOLUME_ON =
 const SVG_VOLUME_OFF =
   '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
 
+const MODE_ICONS = {
+  comida:
+    '<svg class="ico" viewBox="0 0 24 24"><path d="M4 17h16"/><path d="M5 17a7 7 0 0 1 14 0"/><circle cx="12" cy="7.5" r="1.5"/><path d="M3 20h18"/></svg>',
+  gasolinera:
+    '<svg class="ico" viewBox="0 0 24 24"><path d="M4 20V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V20"/><path d="M2 20h14"/><rect x="6.5" y="7" width="5" height="4" rx="0.8"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/></svg>',
+  combi:
+    '<svg class="ico" viewBox="0 0 24 24"><path d="M2 16V9a2 2 0 0 1 2-2h10.5c1.1 0 2.1.5 2.7 1.4l2.8 3.6c.6.8 1 1.7 1 2.7V16h-2.2"/><path d="M14.2 16H8.8"/><path d="M4.2 16H2"/><path d="M2 12.2h18"/><path d="M6.5 7v5.2M10.8 7v5.2M14.5 7v5.2"/><circle cx="6.5" cy="16.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>',
+};
+
+const THEME_META_COLORS = {
+  "lavanda-negro": "#ede9fe",
+  "morado-negro": "#09090f",
+  "lavanda-suave": "#faf8ff",
+};
+
+function applyTheme(theme) {
+  const safeTheme = THEME_META_COLORS[theme] ? theme : "lavanda-negro";
+  document.documentElement.setAttribute("data-theme", safeTheme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", THEME_META_COLORS[safeTheme]);
+  const sel = document.getElementById("theme-select");
+  if (sel && sel.value !== safeTheme) sel.value = safeTheme;
+  try {
+    localStorage.setItem("yeiya_theme", safeTheme);
+  } catch {
+    // Ignorar si almacenamiento está bloqueado
+  }
+}
+
+const themeSelect = document.getElementById("theme-select");
+if (themeSelect) {
+  themeSelect.addEventListener("change", (e) => applyTheme(e.target.value));
+}
+try {
+  applyTheme(localStorage.getItem("yeiya_theme") || "lavanda-negro");
+} catch {
+  applyTheme("lavanda-negro");
+}
+
 const fmtMXN = (n) =>
   `$${Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -313,10 +352,14 @@ function renderProducts() {
     const qty = getCartQtyForProduct(p);
     const btn = document.createElement("button");
     btn.type = "button";
+    const modeIcon = MODE_ICONS[p.mode] || MODE_ICONS.comida;
     btn.className = qty > 0 ? "product-btn in-cart" : "product-btn";
     btn.innerHTML = `
       <div>
-        <div class="p-badge">${escapeHtml(p.badge || p.mode)}</div>
+        <div class="prod-top-row">
+          <span class="prod-icon-badge" aria-hidden="true">${modeIcon}</span>
+          <div class="p-badge">${escapeHtml(p.badge || p.mode)}</div>
+        </div>
         <div class="p-name">${escapeHtml(p.name)}</div>
         <div class="p-desc">${escapeHtml(p.description || "")}</div>
       </div>

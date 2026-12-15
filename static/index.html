@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="lavanda-negro">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#f5f3ff" />
+  <meta name="theme-color" content="#ede9fe" />
   <title>Yeiya Pay — Cobros CoDi</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/static/icon-192.png" type="image/png" />
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body class="app-frame">
+  <div class="ambient-bg" aria-hidden="true"></div>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
@@ -33,6 +34,12 @@
           <span>QR</span>
         </button>
 
+        <select id="theme-select" class="voice-select" aria-label="Tema visual">
+          <option value="lavanda-negro">Lavanda + Negro</option>
+          <option value="morado-negro">Morado + Negro</option>
+          <option value="lavanda-suave">Lavanda Pastel</option>
+        </select>
+
         <div class="voice-pill-group">
           <select id="voice-select" class="voice-select" aria-label="Voz">
             <option value="dalia">Dalia</option>
@@ -48,23 +55,23 @@
 
     <nav class="desktop-nav" role="tablist" aria-label="Modos de cobro">
       <button class="tab active" data-tab="comida" type="button">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5"/><path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9z"/><path d="M9 21v-6h6v6"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 17h16"/><path d="M5 17a7 7 0 0 1 14 0"/><circle cx="12" cy="7.5" r="1.5"/><path d="M3 20h18"/></svg>
         <span>Puesto de Comida</span>
       </button>
       <button class="tab" data-tab="gasolinera" type="button">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14"/><path d="M2 20h15"/><path d="M7 8h5"/><path d="M15 9l3-2v8a2 2 0 0 0 4 0V8l-2-2"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V20"/><path d="M2 20h14"/><rect x="6.5" y="7" width="5" height="4" rx="0.8"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/></svg>
         <span>Gasolinera</span>
       </button>
       <button class="tab" data-tab="combi" type="button">
-        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M2 16V9a2 2 0 0 1 2-2h10.5c1.1 0 2.1.5 2.7 1.4l2.8 3.6c.6.8 1 1.7 1 2.7V16h-2.2"/><path d="M14.2 16H8.8"/><path d="M4.2 16H2"/><path d="M2 12.2h18"/><path d="M6.5 7v5.2M10.8 7v5.2M14.5 7v5.2"/><circle cx="6.5" cy="16.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>
         <span>Combi / Ruta</span>
       </button>
       <button class="tab" data-tab="guia" type="button">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.5"/><path d="M5 9.5v8.5M9.5 9.5v8.5M14.5 9.5v8.5M19 9.5v8.5"/><path d="M3 18h18"/><path d="M2 20.5h20"/></svg>
         <span>Cuenta y Ahorro</span>
       </button>
       <button class="tab" data-tab="corte" type="button">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V14M10 20V8M16 20V11M22 20V5"/></svg>
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7.5 16v-4M12 16V8M16.5 16v-6M20.5 16V5"/></svg>
         <span>Corte del Día</span>
       </button>
     </nav>
@@ -424,23 +431,23 @@
   <!-- Bottom Navigation fija real (siempre visible con iconografía SVG fina estilo Apple) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
     <button class="m-tab active" data-tab="comida" type="button">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5"/><path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9z"/><path d="M9 21v-6h6v6"/></svg>
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 17h16"/><path d="M5 17a7 7 0 0 1 14 0"/><circle cx="12" cy="7.5" r="1.5"/><path d="M3 20h18"/></svg>
       <small>Comida</small>
     </button>
     <button class="m-tab" data-tab="gasolinera" type="button">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14"/><path d="M2 20h15"/><path d="M7 8h5"/><path d="M15 9l3-2v8a2 2 0 0 0 4 0V8l-2-2"/></svg>
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V20"/><path d="M2 20h14"/><rect x="6.5" y="7" width="5" height="4" rx="0.8"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/></svg>
       <small>Bomba</small>
     </button>
     <button class="m-tab" data-tab="combi" type="button">
-      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/></svg>
+      <svg class="ico" viewBox="0 0 24 24"><path d="M2 16V9a2 2 0 0 1 2-2h10.5c1.1 0 2.1.5 2.7 1.4l2.8 3.6c.6.8 1 1.7 1 2.7V16h-2.2"/><path d="M14.2 16H8.8"/><path d="M4.2 16H2"/><path d="M2 12.2h18"/><path d="M6.5 7v5.2M10.8 7v5.2M14.5 7v5.2"/><circle cx="6.5" cy="16.5" r="2.2"/><circle cx="16.5" cy="16.5" r="2.2"/></svg>
       <small>Combi</small>
     </button>
     <button class="m-tab" data-tab="guia" type="button">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg>
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 9.5L12 4l9 5.5"/><path d="M5 9.5v8.5M9.5 9.5v8.5M14.5 9.5v8.5M19 9.5v8.5"/><path d="M3 18h18"/><path d="M2 20.5h20"/></svg>
       <small>Cuenta</small>
     </button>
     <button class="m-tab" data-tab="corte" type="button">
-      <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V14M10 20V8M16 20V11M22 20V5"/></svg>
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7.5 16v-4M12 16V8M16.5 16v-6M20.5 16V5"/></svg>
       <small>Corte</small>
     </button>
   </nav>
