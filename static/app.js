@@ -18,6 +18,11 @@ const state = {
 const SILENT_WAV_DATA_URI =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
+const SVG_VOLUME_ON =
+  '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+const SVG_VOLUME_OFF =
+  '<svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+
 const fmtMXN = (n) =>
   `$${Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -94,7 +99,7 @@ function speakBrowserFallback(text) {
 
 async function speak(text) {
   const box = document.getElementById("last-voice-box");
-  if (box) box.textContent = `🔊 "${text}"`;
+  if (box) box.textContent = `"${text}"`;
   if (!state.voiceEnabled) return;
 
   stopCurrentVoice();
@@ -122,11 +127,11 @@ voiceSelect.addEventListener("change", () => {
 
 function updateVoiceButtonUI() {
   if (state.voiceEnabled) {
-    voiceBtn.textContent = "🔊 Bocina Activa";
+    voiceBtn.innerHTML = `${SVG_VOLUME_ON}<span>Activa</span>`;
     voiceBtn.className = "btn-voice on";
     voiceBtn.setAttribute("aria-pressed", "true");
   } else {
-    voiceBtn.textContent = "🔇 Silencio";
+    voiceBtn.innerHTML = `${SVG_VOLUME_OFF}<span>Silencio</span>`;
     voiceBtn.className = "btn-voice off";
     voiceBtn.setAttribute("aria-pressed", "false");
   }
@@ -141,7 +146,7 @@ voiceBtn.addEventListener("click", () => {
   } else {
     stopCurrentVoice();
     const box = document.getElementById("last-voice-box");
-    if (box) box.textContent = "🔇 Bocina silenciada manualmente.";
+    if (box) box.textContent = "Bocina silenciada manualmente.";
   }
 });
 
@@ -163,15 +168,13 @@ document.getElementById("btn-close-app-qr").addEventListener("click", () => {
   appQrModal.classList.add("hidden");
 });
 
-// Recordar nombre de quien atiende en este dispositivo
 const staffInput = document.getElementById("staff-name-input");
-const savedStaff = localStorage.getItem("vocodi_staff_name");
+const savedStaff = localStorage.getItem("yeiya_staff_name");
 if (savedStaff) staffInput.value = savedStaff;
 staffInput.addEventListener("input", () => {
-  localStorage.setItem("vocodi_staff_name", staffInput.value);
+  localStorage.setItem("yeiya_staff_name", staffInput.value);
 });
 
-// Tabs
 function activateTab(target) {
   document.querySelectorAll(".tab, .m-tab").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === target);
@@ -189,6 +192,7 @@ function activateTab(target) {
       state.mode = target;
       state.cart = [];
       renderCart();
+      renderProducts();
     }
     if (target !== "comida") stopAR();
   }
@@ -250,7 +254,7 @@ async function loadPeyAccounts() {
     }
 
     if (!data.configured_by_id) {
-      detail.innerHTML = `<div>✅ <strong>${escapeHtml(data.message)}</strong></div>`;
+      detail.innerHTML = `<div><strong>${escapeHtml(data.message)}</strong></div>`;
       return;
     }
 
@@ -266,7 +270,7 @@ async function loadPeyAccounts() {
         const c = String(acc.clabe || "");
         const last4 = c ? `****${c.slice(-4)}` : "";
         const nm = acc.accountHolderName || acc.name || acc.alias || "Cuenta CoDi";
-        const cls = st === "ACTIVE" ? "text-emerald" : "text-danger";
+        const cls = st === "ACTIVE" ? "text-lav" : "text-danger";
         return `<div>• <strong>${escapeHtml(nm)}</strong> (${escapeHtml(last4)}) — <strong class="${cls}">${escapeHtml(st)}</strong></div>`;
       })
       .join("");
@@ -290,6 +294,11 @@ async function deleteProduct(productId) {
   if (res.ok) await loadProducts();
 }
 
+function getCartQtyForProduct(product) {
+  const match = state.cart.find((c) => c.product_id === product.id && c.name === product.name);
+  return match ? match.qty : 0;
+}
+
 function renderProducts() {
   const byMode = {
     comida: document.getElementById("comida-products"),
@@ -301,9 +310,10 @@ function renderProducts() {
   state.products.forEach((p) => {
     const container = byMode[p.mode];
     if (!container) return;
+    const qty = getCartQtyForProduct(p);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "product-btn";
+    btn.className = qty > 0 ? "product-btn in-cart" : "product-btn";
     btn.innerHTML = `
       <div>
         <div class="p-badge">${escapeHtml(p.badge || p.mode)}</div>
@@ -312,7 +322,12 @@ function renderProducts() {
       </div>
       <div class="p-price">${fmtMXN(p.price)}</div>
     `;
-    if (p.mode === "comida") {
+    if (qty > 0) {
+      const qtyPill = document.createElement("span");
+      qtyPill.className = "prod-qty-pill";
+      qtyPill.textContent = String(qty);
+      btn.appendChild(qtyPill);
+    } else if (p.mode === "comida") {
       const del = document.createElement("span");
       del.className = "prod-del-btn";
       del.title = "Quitar platillo";
@@ -360,13 +375,13 @@ function addToCart(product) {
     });
   }
   renderCart();
+  renderProducts();
 }
 
 function renderCart() {
   const list = document.getElementById("cart-items");
   const totalEl = document.getElementById("cart-total");
   const arTotalEl = document.getElementById("ar-total-amount");
-  const mobileBar = document.getElementById("mobile-cart-bar");
   const mobileTotal = document.getElementById("mobile-cart-total");
 
   if (!state.cart.length) {
@@ -400,14 +415,17 @@ function renderCart() {
       if (item.qty > 1) item.qty -= 1;
       else state.cart.splice(idx, 1);
       renderCart();
+      renderProducts();
     });
     row.querySelector("[data-inc]").addEventListener("click", () => {
       item.qty += 1;
       renderCart();
+      renderProducts();
     });
     row.querySelector("[data-rm]").addEventListener("click", () => {
       state.cart.splice(idx, 1);
       renderCart();
+      renderProducts();
     });
     list.appendChild(row);
   });
@@ -416,7 +434,6 @@ function renderCart() {
   totalEl.textContent = formatted;
   if (arTotalEl) arTotalEl.textContent = formatted;
   if (mobileTotal) mobileTotal.textContent = formatted;
-  if (mobileBar) mobileBar.classList.remove("hidden");
 }
 
 document.getElementById("btn-go-checkout").addEventListener("click", () => {
@@ -431,11 +448,13 @@ document.getElementById("btn-quick-penny").addEventListener("click", () => {
   const label = state.mode === "gasolinera" ? `Prueba ${state.pump} $0.01` : "Prueba Real $0.01";
   state.cart = [{ product_id: null, name: label, price: 0.01, qty: 1 }];
   renderCart();
+  renderProducts();
 });
 
 document.getElementById("btn-clear-cart").addEventListener("click", () => {
   state.cart = [];
   renderCart();
+  renderProducts();
 });
 
 document.getElementById("btn-add-custom-amount").addEventListener("click", () => {
@@ -454,6 +473,7 @@ document.getElementById("btn-add-custom-amount").addEventListener("click", () =>
   state.cart.push({ product_id: null, name: label, price: amt, qty: 1 });
   amtInput.value = "";
   renderCart();
+  renderProducts();
 });
 
 document.getElementById("btn-gas-add-custom").addEventListener("click", () => {
@@ -461,6 +481,7 @@ document.getElementById("btn-gas-add-custom").addEventListener("click", () => {
   if (!amt || amt <= 0) return alert("Ingresa un monto válido mayor a cero.");
   state.cart = [{ product_id: null, name: `Carga ${state.pump}`, price: amt, qty: 1 }];
   renderCart();
+  renderProducts();
 });
 
 // AR Cámara
@@ -502,7 +523,7 @@ function startQrCountdown(seconds) {
   const renderTick = () => {
     const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
     const ss = String(remaining % 60).padStart(2, "0");
-    timerEl.textContent = remaining > 0 ? `⏳ Vigente: ${mm}:${ss}` : "⚠️ Solicitud expirada — genera un nuevo cobro";
+    timerEl.textContent = remaining > 0 ? `Vigente: ${mm}:${ss}` : "Solicitud expirada — genera un nuevo cobro";
     if (remaining <= 0) clearInterval(state.qrTimerId);
     remaining -= 1;
   };
@@ -510,7 +531,6 @@ function startQrCountdown(seconds) {
   state.qrTimerId = setInterval(renderTick, 1000);
 }
 
-// Respaldo de consulta cada 4s por si el celular suspende el WebSocket
 function startOrderPolling(folio) {
   stopOrderPolling();
   if (!folio || folio === "ERROR") return;
@@ -532,7 +552,7 @@ function startOrderPolling(folio) {
         loadCorte();
       }
     } catch {
-      // Ignorar fallos momentáneos de red
+      // Ignorar
     }
   }, 4000);
 }
@@ -557,6 +577,10 @@ function buildClientVoiceText(order) {
   return `Pago confirmado de ${amtStr} pesos${cust}. Orden ${order.num_ref}.`;
 }
 
+function getReceiptUrl(order) {
+  return `${window.location.origin}/recibo/${encodeURIComponent(order.folio)}`;
+}
+
 function formatReceiptText(order) {
   const itemsText = (order.items || [])
     .map((i) => `- ${i.qty}x ${i.name} (${fmtMXN(i.price * i.qty)})`)
@@ -564,13 +588,14 @@ function formatReceiptText(order) {
   const lines = [
     `*NOTA DE PAGO · Yeiya Pay (CoDi 0% comisión)*`,
     `Folio: ${order.folio}`,
-    `Estado: ${order.status === "PAID" ? "PAGADO ✅" : order.status}`,
+    `Estado: ${order.status === "PAID" ? "PAGADO" : order.status}`,
     order.customer_name ? `Cliente: ${order.customer_name}` : null,
     order.staff_name ? `Atendió: ${order.staff_name}` : null,
     `Referencia: ${order.station_label || order.mode}`,
     itemsText ? `Detalle:\n${itemsText}` : null,
     `Total pagado: ${fmtMXN(order.amount)} MXN`,
     order.transaction_id ? `ID Transacción Pey: ${order.transaction_id}` : null,
+    `Verifica este comprobante oficial aquí: ${getReceiptUrl(order)}`,
   ].filter(Boolean);
   return lines.join("\n");
 }
@@ -585,7 +610,6 @@ function openWhatsAppReceipt(order) {
   window.open(waUrl, "_blank", "noopener");
 }
 
-// Crear orden / cobrar con Pey
 async function submitOrder(method) {
   if (!state.cart.length) {
     return alert("Primero agrega al menos un producto o monto a cobrar.");
@@ -624,11 +648,11 @@ async function submitOrder(method) {
       return;
     }
 
-    // Limpiar carrito y datos del cliente actual para atender rápido al siguiente
     state.cart = [];
     document.getElementById("customer-name-input").value = "";
     document.getElementById("custom-amount-desc").value = "";
     renderCart();
+    renderProducts();
 
     showActiveOrder(data.order, "");
     loadPendingOrders();
@@ -652,6 +676,7 @@ function showActiveOrder(order, errorMsg) {
   const qrImg = document.getElementById("active-qr-img");
   const paidBanner = document.getElementById("active-paid-banner");
   const paidActions = document.getElementById("active-paid-actions");
+  const receiptLink = document.getElementById("btn-view-receipt");
   const pendingActions = document.getElementById("active-pending-actions");
   const errEl = document.getElementById("active-error");
 
@@ -677,6 +702,7 @@ function showActiveOrder(order, errorMsg) {
     pendingActions.classList.add("hidden");
     paidBanner.classList.remove("hidden");
     paidActions.classList.remove("hidden");
+    if (receiptLink) receiptLink.href = getReceiptUrl(order);
   } else if (order.status === "PENDING") {
     paidBanner.classList.add("hidden");
     paidActions.classList.add("hidden");
@@ -691,7 +717,7 @@ function showActiveOrder(order, errorMsg) {
     } else if (order.payment_method === "push") {
       qrWrap.classList.add("hidden");
       const tail = String(order.phone_number || "").slice(-4);
-      pushInfo.textContent = `📲 CoDi Push enviado al celular terminado en ${tail || "****"}. Esperando que el cliente autorice en su app bancaria...`;
+      pushInfo.textContent = `CoDi Push enviado al celular terminado en ${tail || "****"}. Esperando autorización en su banco...`;
       pushInfo.classList.remove("hidden");
       startQrCountdown(600);
     } else {
@@ -743,7 +769,7 @@ document.getElementById("btn-copy-note").addEventListener("click", async () => {
   if (!state.activeOrder) return;
   try {
     await navigator.clipboard.writeText(formatReceiptText(state.activeOrder));
-    alert("Nota copiada al portapapeles.");
+    alert("Nota verificable copiada al portapapeles.");
   } catch {
     alert(formatReceiptText(state.activeOrder));
   }
@@ -838,7 +864,6 @@ document.getElementById("form-add-product").addEventListener("submit", async (e)
   }
 });
 
-// Calculadora de ahorro CoDi vs terminal
 const calcInput = document.getElementById("calc-daily");
 function updateCalc() {
   const daily = parseFloat(calcInput.value || 0);
@@ -860,6 +885,14 @@ async function loadCorte() {
   document.getElementById("kpi-saved").textContent = fmtMXN(corte.estimated_fee_saved_mxn);
   document.getElementById("kpi-top").textContent = corte.top_item || "-";
   state.lastSpokenSummary = corte.spoken_summary;
+
+  const barLabel = document.getElementById("savings-bar-label");
+  if (barLabel) {
+    barLabel.textContent =
+      corte.total_mxn > 0
+        ? `${fmtMXN(corte.total_mxn)} íntegros · Ahorraste ${fmtMXN(corte.estimated_fee_saved_mxn)}`
+        : "100% libre de comisiones";
+  }
 
   const modeBox = document.getElementById("corte-by-mode");
   modeBox.innerHTML = "";
@@ -899,17 +932,28 @@ async function loadCorte() {
     `;
     const actionCell = tr.lastElementChild;
     if (o.status === "PAID") {
+      const wrap = document.createElement("div");
+      wrap.className = "row-gap";
       const waBtn = document.createElement("button");
       waBtn.type = "button";
       waBtn.className = "chip-btn";
-      waBtn.textContent = "📲 Nota";
+      waBtn.textContent = "WhatsApp";
       waBtn.addEventListener("click", () => openWhatsAppReceipt(o));
-      actionCell.appendChild(waBtn);
+
+      const recLink = document.createElement("a");
+      recLink.className = "chip-btn";
+      recLink.href = getReceiptUrl(o);
+      recLink.target = "_blank";
+      recLink.textContent = "Recibo";
+
+      wrap.appendChild(waBtn);
+      wrap.appendChild(recLink);
+      actionCell.appendChild(wrap);
     } else if (o.status === "PENDING") {
       const cancelBtn = document.createElement("button");
       cancelBtn.type = "button";
       cancelBtn.className = "chip-btn";
-      cancelBtn.textContent = "✕ Quitar";
+      cancelBtn.textContent = "Quitar";
       cancelBtn.addEventListener("click", () => cancelOrder(o.folio));
       actionCell.appendChild(cancelBtn);
     } else {
@@ -927,7 +971,6 @@ document.getElementById("btn-speak-corte").addEventListener("click", async () =>
   if (state.lastSpokenSummary) speak(state.lastSpokenSummary);
 });
 
-// WebSocket en tiempo real para recibir Webhooks de Pey al instante
 function connectWS() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   const ws = new WebSocket(`${proto}://${location.host}/ws/live`);

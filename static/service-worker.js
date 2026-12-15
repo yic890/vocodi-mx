@@ -1,5 +1,14 @@
-const CACHE_NAME = "vocodi-shell-v1";
-const SHELL_FILES = ["/", "/static/styles.css", "/static/app.js", "/static/icon.svg", "/manifest.json"];
+const CACHE_NAME = "yeiya-pay-v2";
+const SHELL_FILES = [
+  "/",
+  "/static/styles.css",
+  "/static/app.js",
+  "/static/icon.svg",
+  "/static/icon-192.png",
+  "/static/icon-512.png",
+  "/static/apple-touch-icon.png",
+  "/manifest.json",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -9,15 +18,22 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/webhooks/") || url.pathname.startsWith("/ws/")) {
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/webhooks/") ||
+    url.pathname.startsWith("/ws/") ||
+    url.pathname.startsWith("/recibo/")
+  ) {
     return;
   }
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
 });

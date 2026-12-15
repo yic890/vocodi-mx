@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 import asyncio
 from collections import OrderedDict
 import csv
+from datetime import datetime, timezone
+import html as html_lib
 from io import StringIO
 import json
 import re
@@ -19,6 +21,7 @@ from pydantic import BaseModel, Field
 from app.ai_scanner import parse_manual_menu_text, scan_menu_cascade
 from app.config import BASE_DIR, get_settings
 from app.database import (
+    CDMX_TZ,
     add_product,
     cancel_order_record,
     create_order_record,
@@ -461,6 +464,92 @@ async def api_get_order(folio: str) -> dict[str, Any]:
     if not order:
         raise HTTPException(status_code=404, detail="Orden no encontrada")
     return {"order": order}
+
+
+def _format_cdmx_datetime(iso_str: str) -> str:
+    if not iso_str:
+        return "-"
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(CDMX_TZ).strftime("%d/%m/%Y %H:%M:%S hrs (CDMX)")
+    except Exception:
+        return iso_str
+
+
+@app.get("/recibo/{folio}", response_class=HTMLResponse)
+async def public_verifiable_receipt(folio: str) -> HTMLResponse:
+    """Comprobante digital público verificado directamente desde la base de datos."""
+    settings = get_settings()
+    order = get_order_by_folio(settings, folio=folio)
+    if not order:
+        return HTMLResponse(
+            "<html><body style='font-family:sans-serif;text-align:center;padding:3rem'>"
+            "<h2>Comprobante no encontrado</h2><p>El folio solicitado no existe en Yeiya Pay.</p>"
+            "</body></html>",
+            status_code=404,
+        )
+
+    esc = html_lib.escape
+    status = str(order.get("status") or "PENDING").upper()
+    is_paid = status == "PAID"
+    badge_bg = "#dcfce7" if is_paid else "#fef3c7" if status == "PENDING" else "#fee2e2"
+    badge_fg = "#166534" if is_paid else "#92400e" if status == "PENDING" else "#991b1b"
+    status_label = "PAGO VERIFICADO" if is_paid else "PENDIENTE DE PAGO" if status == "PENDING" else status
+
+    items_rows = "".join(
+        f"<tr><td style='padding:8px 0;border-bottom:1px solid #ede9fe'>{int(i.get('qty', 1))}x {esc(str(i.get('name', 'Consumo')))}</td>"
+        f"<td style='padding:8px 0;border-bottom:1px solid #ede9fe;text-align:right;font-weight:600'>${float(i.get('price', 0)) * int(i.get('qty', 1)):,.2f}</td></tr>"
+        for i in order.get("items", [])
+    )
+    paid_date = _format_cdmx_datetime(order.get("paid_at") or order.get("created_at") or "")
+    customer_line = f"<div><strong>Cliente:</strong> {esc(order['customer_name'])}</div>" if order.get("customer_name") else ""
+    staff_line = f"<div><strong>Atendió:</strong> {esc(order['staff_name'])}</div>" if order.get("staff_name") else ""
+    note_line = f"<div><strong>Nota:</strong> {esc(order['note'])}</div>" if order.get("note") else ""
+    txn_line = f"<div><strong>ID Pey / CoDi:</strong> <code>{esc(order['transaction_id'])}</code></div>" if order.get("transaction_id") else ""
+
+    page = f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comprobante {esc(order['folio'])} · Yeiya Pay</title>
+  <style>
+    body {{ margin:0; font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; background:#faf8ff; color:#1e1b4b; padding:1.25rem; display:grid; place-items:center; min-height:100vh; }}
+    .card {{ background:#fff; border:1px solid #ede9fe; border-radius:24px; max-width:420px; width:100%; padding:1.5rem; box-shadow:0 18px 40px rgba(109,40,217,0.08); }}
+    .top {{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin-bottom:1rem; }}
+    .brand {{ font-weight:800; font-size:1.05rem; color:#5b21b6; }}
+    .badge {{ background:{badge_bg}; color:{badge_fg}; padding:6px 12px; border-radius:999px; font-size:.75rem; font-weight:800; }}
+    .amount {{ font-size:2.2rem; font-weight:800; margin:.25rem 0 .9rem; color:#1e1b4b; }}
+    .meta {{ font-size:.86rem; color:#4c1d95; background:#f5f3ff; padding:.85rem; border-radius:14px; display:grid; gap:.35rem; }}
+    table {{ width:100%; border-collapse:collapse; margin:1rem 0; font-size:.9rem; }}
+    .foot {{ font-size:.78rem; color:#6b7280; text-align:center; margin-top:1rem; line-height:1.45; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div class="brand">Yeiya Pay · CoDi®</div>
+      <div class="badge">{status_label}</div>
+    </div>
+    <div style="font-size:.82rem;color:#6b7280">Folio oficial: <strong>{esc(order['folio'])}</strong></div>
+    <div class="amount">${float(order['amount']):,.2f} <span style="font-size:1rem;font-weight:600">MXN</span></div>
+    <div class="meta">
+      <div><strong>Giro / Referencia:</strong> {esc(order.get('station_label') or order['mode'])}</div>
+      {customer_line}
+      {staff_line}
+      {note_line}
+      <div><strong>Fecha:</strong> {esc(paid_date)}</div>
+      <div><strong>Comisión bancaria:</strong> $0.00 MXN (CoDi)</div>
+      {txn_line}
+    </div>
+    <table>{items_rows}</table>
+    <div class="foot">Comprobante consultado en vivo desde el servidor de Yeiya Pay.<br/>Los pagos solo figuran como verificados cuando Pey confirma la firma criptográfica del webhook.</div>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(page)
 
 
 @app.post("/api/orders/{folio}/cancel")

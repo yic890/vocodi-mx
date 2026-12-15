@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a0a0c" />
-  <title>Yeiya Pay — Cobros CoDi Instantáneos</title>
+  <meta name="theme-color" content="#f5f3ff" />
+  <title>Yeiya Pay — Cobros CoDi</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/static/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -16,18 +17,21 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <img class="brand-logo" src="/static/icon.svg" alt="Yeiya Pay" />
+        <img class="brand-logo" src="/static/icon-192.png" alt="Yeiya Pay" />
         <div>
           <h1>Yeiya Pay</h1>
-          <p class="brand-sub">Cobros CoDi 0% comisión · Confirmación por voz</p>
+          <p class="brand-sub">CoDi 0% comisión · Confirmación por voz</p>
         </div>
       </div>
 
       <div class="header-tools">
         <span id="env-status" class="status-dot pill-warn">...</span>
-        <span id="ws-status" class="status-dot pill-muted">En vivo</span>
+        <span id="ws-status" class="status-dot pill-lav">En vivo</span>
 
-        <button id="btn-open-app-qr" class="btn-voice off" type="button">📲 QR</button>
+        <button id="btn-open-app-qr" class="btn-pill-soft" type="button" title="Abrir en celular">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM19 14h2v7h-7v-2"/></svg>
+          <span>QR</span>
+        </button>
 
         <div class="voice-pill-group">
           <select id="voice-select" class="voice-select" aria-label="Voz">
@@ -35,29 +39,45 @@
             <option value="jorge">Jorge</option>
           </select>
           <button id="btn-toggle-voice" class="btn-voice off" type="button" aria-pressed="false">
-            🔇 Silencio
+            <svg class="ico" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            <span>Silencio</span>
           </button>
         </div>
       </div>
     </div>
 
     <nav class="desktop-nav" role="tablist" aria-label="Modos de cobro">
-      <button class="tab active" data-tab="comida" type="button">🌮 Puesto de Comida</button>
-      <button class="tab" data-tab="gasolinera" type="button">⛽ Gasolinera</button>
-      <button class="tab" data-tab="combi" type="button">🚐 Combi / Ruta</button>
-      <button class="tab" data-tab="guia" type="button">🏦 Cuenta y Ahorro</button>
-      <button class="tab" data-tab="corte" type="button">📊 Corte del Día</button>
+      <button class="tab active" data-tab="comida" type="button">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5"/><path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9z"/><path d="M9 21v-6h6v6"/></svg>
+        <span>Puesto de Comida</span>
+      </button>
+      <button class="tab" data-tab="gasolinera" type="button">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14"/><path d="M2 20h15"/><path d="M7 8h5"/><path d="M15 9l3-2v8a2 2 0 0 0 4 0V8l-2-2"/></svg>
+        <span>Gasolinera</span>
+      </button>
+      <button class="tab" data-tab="combi" type="button">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/></svg>
+        <span>Combi / Ruta</span>
+      </button>
+      <button class="tab" data-tab="guia" type="button">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg>
+        <span>Cuenta y Ahorro</span>
+      </button>
+      <button class="tab" data-tab="corte" type="button">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V14M10 20V8M16 20V11M22 20V5"/></svg>
+        <span>Corte del Día</span>
+      </button>
     </nav>
   </header>
 
-  <!-- Modal QR para abrir e instalar en celular -->
+  <!-- Modal QR para instalar en celular -->
   <div id="app-qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Instalar en celular">
     <div class="modal-card">
       <div class="card-title-row">
         <h3>Abrir Yeiya Pay en tu celular</h3>
-        <button id="btn-close-app-qr" class="chip-btn" type="button">✕ Cerrar</button>
+        <button id="btn-close-app-qr" class="chip-btn" type="button">Cerrar</button>
       </div>
-      <p class="subcopy small mt-xs">Escanea con la cámara de tu teléfono y toca <strong>"Agregar a pantalla de inicio"</strong> para instalarla como app.</p>
+      <p class="subcopy small mt-xs">Escanea con tu cámara y toca <strong>"Agregar a pantalla de inicio"</strong> para instalarla como app.</p>
       <div class="qr-box mt-sm">
         <img id="app-qr-img" alt="QR para abrir Yeiya Pay en celular" />
         <p id="app-qr-url" class="qr-help"></p>
@@ -74,7 +94,10 @@
             <h2>Puesto de Comida</h2>
             <p class="subcopy">Toca productos para sumar o abre la Vista AR con precios y cobro CoDi.</p>
           </div>
-          <button id="btn-toggle-ar" class="btn btn-dark" type="button">📷 Vista AR</button>
+          <button id="btn-toggle-ar" class="btn btn-lav-primary" type="button">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span>Vista AR</span>
+          </button>
         </div>
 
         <!-- MODO AR EXCLUSIVO PARA PUESTOS DE COMIDA (solo precio + descripción + botones CoDi) -->
@@ -86,7 +109,7 @@
           <div class="ar-corner br"></div>
           <div class="ar-overlay">
             <div class="ar-hud-top">
-              <span class="ar-badge">● AR · PUESTO DE COMIDA</span>
+              <span class="ar-badge">AR · PUESTO DE COMIDA</span>
               <button id="btn-close-ar" class="btn btn-sm btn-danger" type="button">Cerrar</button>
             </div>
             <p class="ar-hint">Precios con descripción sobre cámara en vivo · Toca para sumar y cobrar con CoDi:</p>
@@ -97,8 +120,8 @@
                 <strong id="ar-total-amount">$0.00 MXN</strong>
               </div>
               <div class="ar-pay-actions">
-                <button id="btn-ar-pay-qr" class="btn btn-emerald" type="button">QR CoDi</button>
-                <button id="btn-ar-pay-push" class="btn btn-dark" type="button">CoDi Push</button>
+                <button id="btn-ar-pay-qr" class="btn btn-lav-primary btn-sm" type="button">QR CoDi</button>
+                <button id="btn-ar-pay-push" class="btn btn-lav-soft btn-sm" type="button">CoDi Push</button>
               </div>
             </div>
           </div>
@@ -113,14 +136,14 @@
         </div>
 
         <details class="card mt-sm menu-tools-collapse">
-          <summary class="collapse-summary">✨ Editar menú o escanear carta con IA</summary>
+          <summary class="collapse-summary">Editar menú o escanear carta con IA</summary>
           <div class="grid-two mt-sm">
             <div>
               <h4>Escanear carta con IA</h4>
               <p class="subcopy small">Cascada automática: Gemini · Cerebras · NVIDIA.</p>
               <form id="form-scan-menu" class="stack-form mt-xs">
                 <input id="scan-file" type="file" accept="image/*" />
-                <button class="btn btn-dark" type="submit">✨ Extraer precios</button>
+                <button class="btn btn-lav-primary" type="submit">Extraer precios de foto</button>
                 <p id="scan-feedback" class="subcopy small"></p>
               </form>
             </div>
@@ -133,7 +156,7 @@
                 <input id="prod-desc" type="text" placeholder="Descripción corta (ej. Con queso)" required />
                 <div class="row-gap">
                   <input id="prod-price" type="number" step="0.01" min="0.01" placeholder="Precio MXN" required />
-                  <button class="btn btn-coral" type="submit">+ Guardar</button>
+                  <button class="btn btn-lav-soft" type="submit">+ Guardar</button>
                 </div>
               </form>
             </div>
@@ -153,12 +176,12 @@
         <div class="card mt-sm">
           <h3>1. Elige la Bomba</h3>
           <div id="pump-selector" class="pill-selector">
-            <button type="button" class="select-pill active" data-pump="Bomba 1">⛽ Bomba 1</button>
-            <button type="button" class="select-pill" data-pump="Bomba 2">⛽ Bomba 2</button>
-            <button type="button" class="select-pill" data-pump="Bomba 3">⛽ Bomba 3</button>
-            <button type="button" class="select-pill" data-pump="Bomba 4">⛽ Bomba 4</button>
-            <button type="button" class="select-pill" data-pump="Bomba 5">⛽ Bomba 5</button>
-            <button type="button" class="select-pill" data-pump="Bomba 6">⛽ Bomba 6</button>
+            <button type="button" class="select-pill active" data-pump="Bomba 1">Bomba 1</button>
+            <button type="button" class="select-pill" data-pump="Bomba 2">Bomba 2</button>
+            <button type="button" class="select-pill" data-pump="Bomba 3">Bomba 3</button>
+            <button type="button" class="select-pill" data-pump="Bomba 4">Bomba 4</button>
+            <button type="button" class="select-pill" data-pump="Bomba 5">Bomba 5</button>
+            <button type="button" class="select-pill" data-pump="Bomba 6">Bomba 6</button>
           </div>
 
           <h3 class="mt-md">2. Carga o monto</h3>
@@ -166,7 +189,7 @@
 
           <div class="row-gap mt-sm">
             <input id="gas-custom-amount" type="number" step="0.01" min="0.01" placeholder="Monto exacto ej. 742.50" />
-            <button id="btn-gas-add-custom" class="btn btn-dark" type="button">Asignar</button>
+            <button id="btn-gas-add-custom" class="btn btn-lav-primary" type="button">Asignar</button>
           </div>
         </div>
       </div>
@@ -200,7 +223,7 @@
 
         <div class="grid-two mt-sm">
           <div class="card">
-            <h3>🏦 ¿Aún no tienes cuenta? Abre una en 5 min</h3>
+            <h3>¿Aún no tienes cuenta? Abre una en 5 min</h3>
             <ol class="guide-list">
               <li><strong>Depósito directo a tu banco:</strong> Ni Yeiya Pay ni Pey retienen tu dinero.</li>
               <li><strong>Cuenta digital gratis:</strong> Abre una cuenta Nivel 2 desde tu celular en bancos o fintech con SPEI/CoDi sin saldo mínimo.</li>
@@ -211,14 +234,14 @@
           </div>
 
           <div class="card">
-            <h3>💰 Calculadora vs Terminal Bancaria</h3>
+            <h3>Calculadora vs Terminal Bancaria</h3>
             <p class="subcopy small">Compara comisiones tradicionales (~3.5% + IVA) frente a $0 con CoDi.</p>
             <label class="field-label mt-sm" for="calc-daily">¿Cuánto vendes al día (MXN)?</label>
             <input id="calc-daily" type="number" value="2000" min="100" step="100" />
             <div class="calc-box mt-sm">
               <div class="calc-row"><span>Pierdes al mes con terminal</span><strong id="calc-loss-month" class="text-danger">$2,436 MXN</strong></div>
               <div class="calc-row"><span>Pierdes al año con terminal</span><strong id="calc-loss-year" class="text-danger">$29,638 MXN</strong></div>
-              <div class="calc-row"><span>Comisión con CoDi + Pey</span><strong class="text-emerald">$0.00 MXN</strong></div>
+              <div class="calc-row"><span>Comisión con CoDi + Pey</span><strong class="text-lav">$0.00 MXN</strong></div>
             </div>
           </div>
         </div>
@@ -229,19 +252,29 @@
         <div class="section-head">
           <div>
             <h2>Corte del Día (Hora CDMX)</h2>
-            <p class="subcopy">Solo suma cobros confirmados por Webhook criptográfico de Pey.</p>
+            <p class="subcopy">Solo suma cobros reales confirmados por Webhook criptográfico de Pey.</p>
           </div>
           <div class="btn-group">
-            <button id="btn-speak-corte" class="btn btn-dark btn-sm" type="button">🔊 Escuchar</button>
-            <a class="btn btn-outline btn-sm" href="/api/corte-dia?format=csv" target="_blank">⬇️ CSV</a>
+            <button id="btn-speak-corte" class="btn btn-lav-primary btn-sm" type="button">Escuchar corte</button>
+            <a class="btn btn-outline btn-sm" href="/api/corte-dia?format=csv" target="_blank">CSV</a>
           </div>
         </div>
 
         <div class="kpi-grid mt-sm">
           <div class="kpi-card"><span>Total cobrado</span><strong id="kpi-total">$0.00</strong></div>
           <div class="kpi-card"><span>Cobros reales</span><strong id="kpi-paid">0</strong></div>
-          <div class="kpi-card"><span>Ahorro comisiones</span><strong id="kpi-saved" class="text-emerald">$0.00</strong></div>
+          <div class="kpi-card"><span>Ahorro comisiones</span><strong id="kpi-saved" class="text-lav">$0.00</strong></div>
           <div class="kpi-card"><span>Estrella del día</span><strong id="kpi-top">-</strong></div>
+        </div>
+
+        <div class="card mt-sm">
+          <div class="card-title-row">
+            <span class="field-label">Eficiencia vs Terminal tradicional (~4.06%)</span>
+            <strong id="savings-bar-label" class="small text-lav">100% libre de comisiones</strong>
+          </div>
+          <div class="progress-track mt-xs">
+            <div id="savings-bar-fill" class="progress-fill" style="width: 100%"></div>
+          </div>
         </div>
 
         <div class="grid-two mt-sm">
@@ -266,7 +299,7 @@
                   <th>Atendió</th>
                   <th>Monto</th>
                   <th>Estado</th>
-                  <th>Nota</th>
+                  <th>Comprobante</th>
                 </tr>
               </thead>
               <tbody id="orders-tbody"></tbody>
@@ -276,17 +309,17 @@
       </div>
     </section>
 
-    <!-- PANEL DE COBRO (Desktop: columna derecha; Móvil: hoja limpia estilo Clip) -->
+    <!-- PANEL DE COBRO (Desktop: columna derecha; Móvil: hoja encima de barra inferior) -->
     <aside id="checkout-panel" class="checkout-col">
       <div class="mobile-sheet-bar">
         <strong>Terminal Yeiya Pay</strong>
-        <button id="btn-close-mobile-checkout" class="chip-btn" type="button">✕ Volver</button>
+        <button id="btn-close-mobile-checkout" class="chip-btn" type="button">Volver</button>
       </div>
 
       <div class="card account-strip">
         <div class="card-title-row">
           <span class="field-label">Cuenta Pey receptora</span>
-          <button id="btn-refresh-account" class="btn-link" type="button">↻ Revisar</button>
+          <button id="btn-refresh-account" class="btn-link" type="button">Revisar</button>
         </div>
         <div id="account-detail" class="account-detail">Verificando conexión Pey...</div>
       </div>
@@ -295,7 +328,7 @@
         <div class="card-title-row">
           <span class="field-label">Total a cobrar</span>
           <div class="btn-group">
-            <button id="btn-quick-penny" class="chip-btn" type="button">⚡ $0.01</button>
+            <button id="btn-quick-penny" class="chip-btn" type="button">$0.01 Prueba</button>
             <button id="btn-clear-cart" class="chip-btn" type="button">Limpiar</button>
           </div>
         </div>
@@ -320,8 +353,8 @@
 
         <div class="stack-form mt-sm">
           <input id="push-phone" type="tel" maxlength="10" placeholder="Celular 10 dígitos (solo CoDi Push)" />
-          <button id="btn-pay-qr" class="btn btn-dark btn-lg" type="button">📱 Cobrar con QR CoDi</button>
-          <button id="btn-pay-push" class="btn btn-emerald" type="button">📲 Enviar CoDi Push</button>
+          <button id="btn-pay-qr" class="btn btn-lav-primary btn-lg" type="button">Cobrar con QR CoDi</button>
+          <button id="btn-pay-push" class="btn btn-lav-soft" type="button">Enviar CoDi Push a celular</button>
         </div>
       </div>
 
@@ -340,17 +373,23 @@
           <p class="qr-help">Cliente: abre tu app del banco → <strong>CoDi → Pagar</strong> y escanea este QR.</p>
         </div>
 
-        <div id="active-paid-banner" class="paid-banner hidden">
-          ✅ ¡PAGO CONFIRMADO POR WEBHOOK!
+        <!-- Animación estilo Apple Pay al confirmarse el Webhook -->
+        <div id="active-paid-banner" class="apple-paid-box hidden">
+          <svg class="apple-check" viewBox="0 0 52 52">
+            <circle class="apple-check-circle" cx="26" cy="26" r="24" fill="none"/>
+            <path class="apple-check-path" fill="none" d="M14 27l8 8 16-16"/>
+          </svg>
+          <div>Pago confirmado por Webhook</div>
         </div>
 
-        <div id="active-paid-actions" class="row-gap mt-sm hidden">
-          <button id="btn-send-wa" class="btn btn-emerald btn-sm" type="button">📲 Nota WhatsApp</button>
-          <button id="btn-copy-note" class="btn btn-outline btn-sm" type="button">📋 Copiar</button>
+        <div id="active-paid-actions" class="btn-group mt-sm hidden">
+          <button id="btn-send-wa" class="btn btn-lav-primary btn-sm" type="button">Nota WhatsApp</button>
+          <a id="btn-view-receipt" class="btn btn-lav-soft btn-sm" href="#" target="_blank">Ver Recibo</a>
+          <button id="btn-copy-note" class="btn btn-outline btn-sm" type="button">Copiar</button>
         </div>
 
         <div id="active-pending-actions" class="mt-sm hidden">
-          <button id="btn-cancel-active" class="btn btn-outline btn-sm" type="button">✕ Cancelar cobro</button>
+          <button id="btn-cancel-active" class="btn btn-outline btn-sm" type="button">Cancelar cobro</button>
         </div>
 
         <p id="active-error" class="error-box hidden"></p>
@@ -373,22 +412,37 @@
     </aside>
   </main>
 
-  <!-- Barra flotante en móvil para abrir la hoja limpia de cobro -->
+  <!-- Barra rápida en móvil encima del bottom-nav -->
   <div id="mobile-cart-bar" class="mobile-cart-bar">
     <div>
       <span class="mobile-bar-label">Cuenta actual</span>
       <strong id="mobile-cart-total">$0.00 MXN</strong>
     </div>
-    <button id="btn-go-checkout" class="btn btn-emerald btn-sm" type="button">Cobrar / QR →</button>
+    <button id="btn-go-checkout" class="btn btn-lav-primary btn-sm" type="button">Cobrar / QR →</button>
   </div>
 
-  <!-- Bottom Navigation fija real estilo Uber / Clip -->
+  <!-- Bottom Navigation fija real (siempre visible con iconografía SVG fina estilo Apple) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
-    <button class="m-tab active" data-tab="comida" type="button"><span>🌮</span><small>Comida</small></button>
-    <button class="m-tab" data-tab="gasolinera" type="button"><span>⛽</span><small>Bomba</small></button>
-    <button class="m-tab" data-tab="combi" type="button"><span>🚐</span><small>Combi</small></button>
-    <button class="m-tab" data-tab="guia" type="button"><span>🏦</span><small>Cuenta</small></button>
-    <button class="m-tab" data-tab="corte" type="button"><span>📊</span><small>Corte</small></button>
+    <button class="m-tab active" data-tab="comida" type="button">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 9l2-5h14l2 5"/><path d="M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9z"/><path d="M9 21v-6h6v6"/></svg>
+      <small>Comida</small>
+    </button>
+    <button class="m-tab" data-tab="gasolinera" type="button">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14"/><path d="M2 20h15"/><path d="M7 8h5"/><path d="M15 9l3-2v8a2 2 0 0 0 4 0V8l-2-2"/></svg>
+      <small>Bomba</small>
+    </button>
+    <button class="m-tab" data-tab="combi" type="button">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="13" rx="3"/><path d="M3 11h18"/><circle cx="7.5" cy="18.5" r="1.5"/><circle cx="16.5" cy="18.5" r="1.5"/></svg>
+      <small>Combi</small>
+    </button>
+    <button class="m-tab" data-tab="guia" type="button">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 20h18"/></svg>
+      <small>Cuenta</small>
+    </button>
+    <button class="m-tab" data-tab="corte" type="button">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 20V14M10 20V8M16 20V11M22 20V5"/></svg>
+      <small>Corte</small>
+    </button>
   </nav>
 
   <script src="/static/app.js"></script>

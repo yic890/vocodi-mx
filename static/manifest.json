@@ -1,18 +1,29 @@
 {
-  "name": "Yeiya Pay — Cobros CoDi con Voz y AR",
+  "name": "Yeiya Pay — Cobros CoDi",
   "short_name": "Yeiya Pay",
   "description": "Cobros instantáneos CoDi sin comisión para puestos de comida, gasolineras y combis.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0a0c",
-  "theme_color": "#0a0a0c",
+  "background_color": "#faf8ff",
+  "theme_color": "#f5f3ff",
   "lang": "es-MX",
   "icons": [
     {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "/static/icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/svg+xml"
     }
   ]
 }

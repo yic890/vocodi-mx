@@ -115,6 +115,15 @@ def test_products_seeded_and_create_qr_order_with_signed_webhook(tmp_path: Path,
             assert csv_resp.status_code == 200
             assert "ORD-101" in csv_resp.text
 
+            # 7. Recibo público verificable muestra PAGO VERIFICADO e ID de Pey
+            rec_resp = await client.get("/recibo/ORD-101")
+            assert rec_resp.status_code == 200
+            assert "PAGO VERIFICADO" in rec_resp.text
+            assert "TXN_REAL_001" in rec_resp.text
+
+            rec_404 = await client.get("/recibo/ORD-NOEXISTE")
+            assert rec_404.status_code == 404
+
     asyncio.run(run_flow())
 
 
@@ -218,6 +227,14 @@ def test_pwa_manifest_and_health(tmp_path: Path, monkeypatch):
 
             sw = await client.get("/service-worker.js")
             assert sw.status_code == 200
+            assert "yeiya-pay-v2" in sw.text
+
+            icon_png = await client.get("/static/icon-192.png")
+            assert icon_png.status_code == 200
+            assert icon_png.headers["content-type"].startswith("image/png")
+
+            apple_icon = await client.get("/static/apple-touch-icon.png")
+            assert apple_icon.status_code == 200
 
             acc = await client.get("/api/pey/accounts")
             assert acc.status_code == 200
