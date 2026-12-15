@@ -14,6 +14,7 @@ from app import config
 from app.ai_scanner import scan_menu_cascade
 from app.database import init_storage
 from app.main import app
+from app.pey_client import create_codi_push
 
 
 TEST_SECRET = "whsec_" + base64.b64encode(b"super_secret_test_key_32_bytes!!").decode("ascii")
@@ -242,5 +243,43 @@ def test_tts_endpoint_returns_mpeg_and_caches(tmp_path: Path, monkeypatch):
                 assert res.status_code == 200
                 assert res.headers["content-type"] == "audio/mpeg"
                 assert res.content == b"ID3_FAKE_MP3_BYTES"
+
+    asyncio.run(run_flow())
+
+
+def test_codi_push_calls_codi_pn_endpoint():
+    captured = {}
+
+    class FakeResp:
+        status_code = 200
+
+        def json(self):
+            return {"codiPnId": "01PNTEST123"}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return False
+
+        async def post(self, url, json=None, headers=None):
+            captured["url"] = url
+            captured["json"] = json
+            return FakeResp()
+
+    async def run_flow():
+        with patch("app.pey_client.httpx.AsyncClient", return_value=FakeClient()):
+            res = await create_codi_push(
+                api_base="https://api.pey.mx",
+                api_key="sk_test",
+                amount=0.01,
+                phone_number="5512345678",
+                concept="Orden 104",
+                num_ref="104",
+            )
+        assert captured["url"] == "https://api.pey.mx/codi/pn"
+        assert captured["json"]["phoneNumber"] == "5512345678"
+        assert res["pey_id"] == "01PNTEST123"
 
     asyncio.run(run_flow())

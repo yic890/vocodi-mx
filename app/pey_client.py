@@ -126,7 +126,7 @@ async def create_codi_push(
     expiration: int = 600,
     bank_account_id: str = "",
 ) -> dict[str, Any]:
-    """Envía una notificación push CoDi en https://api.pey.mx/codi/push-notification."""
+    """Envía una notificación push CoDi en https://api.pey.mx/codi/pn."""
     if not api_key:
         raise PeyApiError(
             "Falta PEY_API_KEY en tu archivo .env. Agrégala para enviar cobros Push en Pey.",
@@ -153,12 +153,16 @@ async def create_codi_push(
     }
 
     async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.post(f"{api_base}/codi/push-notification", json=payload, headers=headers)
+        resp = await client.post(f"{api_base}/codi/pn", json=payload, headers=headers)
 
     data = _safe_json(resp)
     if resp.status_code >= 400:
+        pey_msg = ""
+        if isinstance(data, dict):
+            pey_msg = str(data.get("message") or data.get("error") or "")
+        extra = f" Detalle Pey: {pey_msg}" if pey_msg else ""
         raise PeyApiError(
-            f"Error al enviar CoDi Push en Pey ({resp.status_code}). Verifica que tu cuenta esté ACTIVE y el teléfono tenga CoDi.",
+            f"Error al enviar CoDi Push en Pey ({resp.status_code}). Verifica que tu cuenta esté ACTIVE y el teléfono tenga CoDi.{extra}",
             status_code=resp.status_code,
             detail=data,
         )

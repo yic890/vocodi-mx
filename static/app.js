@@ -8,10 +8,30 @@ const state = {
   activeOrder: null,
   arStream: null,
   lastSpokenSummary: "",
-  currentAudio: null,
+  currentAudio: new Audio(),
+  audioUnlocked: false,
   audioCtx: null,
   qrTimerId: null,
 };
+
+const SILENT_WAV_DATA_URI =
+  "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+function unlockAudioPlayer() {
+  if (state.audioUnlocked) return;
+  try {
+    state.currentAudio.src = SILENT_WAV_DATA_URI;
+    const p = state.currentAudio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        state.currentAudio.pause();
+        state.audioUnlocked = true;
+      }).catch(() => {});
+    }
+  } catch {
+    // Ignorar si no se pudo desbloquear aún
+  }
+}
 
 const fmtMXN = (n) =>
   `$${Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -44,7 +64,7 @@ function playChime() {
 function stopCurrentVoice() {
   if (state.currentAudio) {
     state.currentAudio.pause();
-    state.currentAudio = null;
+    state.currentAudio.currentTime = 0;
   }
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
@@ -81,16 +101,10 @@ async function speak(text) {
 
   try {
     const url = `/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(state.selectedVoice)}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("TTS backend no disponible");
-    const blob = await res.blob();
-    const audioUrl = URL.createObjectURL(blob);
-    const audio = new Audio(audioUrl);
-    state.currentAudio = audio;
-    audio.onended = () => URL.revokeObjectURL(audioUrl);
-    await new Promise((resolve) => setTimeout(resolve, 220));
-    await audio.play();
-  } catch {
+    state.currentAudio.src = url;
+    await state.currentAudio.play();
+  } catch (err) {
+    console.warn("TTS neuronal fallback a navegador:", err);
     speakBrowserFallback(text);
   }
 }
@@ -121,6 +135,7 @@ voiceBtn.addEventListener("click", () => {
   state.voiceEnabled = !state.voiceEnabled;
   updateVoiceButtonUI();
   if (state.voiceEnabled) {
+    unlockAudioPlayer();
     speak("Bocina y confirmaciones por voz activadas para el turno.");
   } else {
     stopCurrentVoice();
@@ -366,6 +381,21 @@ document.getElementById("btn-clear-cart").addEventListener("click", () => {
   renderCart();
 });
 
+document.getElementById("btn-add-custom-amount").addEventListener("click", () => {
+  const input = document.getElementById("custom-amount-input");
+  const amt = parseFloat(input.value);
+  if (!amt || amt <= 0) return alert("Ingresa un monto válido mayor a cero.");
+  const label =
+    state.mode === "gasolinera"
+      ? `Carga libre ${state.pump}`
+      : state.mode === "combi"
+      ? `Pasaje exacto`
+      : `Monto libre`;
+  state.cart.push({ product_id: null, name: label, price: amt, qty: 1 });
+  input.value = "";
+  renderCart();
+});
+
 document.getElementById("btn-gas-add-custom").addEventListener("click", () => {
   const amt = parseFloat(document.getElementById("gas-custom-amount").value);
   if (!amt || amt <= 0) return alert("Ingresa un monto válido mayor a cero.");
@@ -606,6 +636,7 @@ async function loadCorte() {
 document.getElementById("btn-speak-corte").addEventListener("click", async () => {
   state.voiceEnabled = true;
   updateVoiceButtonUI();
+  unlockAudioPlayer();
   await loadCorte();
   if (state.lastSpokenSummary) speak(state.lastSpokenSummary);
 });
