@@ -1,0 +1,18 @@
+{
+  "name": "VozCoDi MX — Cobros CoDi con Voz y AR",
+  "short_name": "VozCoDi MX",
+  "description": "Cobros instantáneos CoDi sin comisión para puestos de comida, gasolineras y combis.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#2563eb",
+  "lang": "es-MX",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

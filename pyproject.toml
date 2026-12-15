@@ -1,0 +1,9 @@
+[project]
+name = "vocodi-mx"
+version = "1.0.0"
+description = "Motor unificado de cobros CoDi con Pey, confirmacion por voz y vista AR para comida."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

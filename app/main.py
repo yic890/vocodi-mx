@@ -1,0 +1,440 @@
+"""Servidor principal FastAPI para VozCoDi MX (PyMEs Comida, Gasolineras y Combis)."""
+
+from contextlib import asynccontextmanager
+import csv
+from io import StringIO
+import json
+from typing import Any
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from app.ai_scanner import parse_manual_menu_text, scan_menu_cascade
+from app.config import BASE_DIR, get_settings
+from app.database import (
+    add_product,
+    create_order_record,
+    deactivate_product,
+    get_daily_summary,
+    get_order_by_folio,
+    init_storage,
+    list_orders,
+    list_products,
+    next_folio_and_ref,
+    record_webhook_and_mark_paid,
+    update_order_pey_data,
+)
+from app.pey_client import (
+    PeyApiError,
+    create_codi_push,
+    create_codi_qr,
+    get_bank_accounts,
+    verify_standard_webhook,
+)
+
+STATIC_DIR = BASE_DIR / "static"
+
+
+class ConnectionManager:
+    """Administra clientes WebSocket conectados en tiempo real (bocina/mostrador/AR)."""
+
+    def __init__(self) -> None:
+        self.active: list[WebSocket] = []
+
+    async def connect(self, ws: WebSocket) -> None:
+        await ws.accept()
+        self.active.append(ws)
+
+    def disconnect(self, ws: WebSocket) -> None:
+        if ws in self.active:
+            self.active.remove(ws)
+
+    async def broadcast(self, event: str, data: dict[str, Any]) -> None:
+        message = json.dumps({"event": event, "data": data}, ensure_ascii=False)
+        dead: list[WebSocket] = []
+        for ws in list(self.active):
+            try:
+                await ws.send_text(message)
+            except Exception:
+                dead.append(ws)
+        for ws in dead:
+            self.disconnect(ws)
+
+
+ws_manager = ConnectionManager()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    init_storage(settings)
+    yield
+
+
+app = FastAPI(title="VozCoDi MX", version="1.1.0", lifespan=lifespan)
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+class ProductCreate(BaseModel):
+    mode: str = Field(..., pattern="^(comida|gasolinera|combi)$")
+    name: str = Field(..., min_length=1, max_length=80)
+    description: str = Field(default="", max_length=180)
+    price: float = Field(..., gt=0)
+    badge: str = Field(default="", max_length=30)
+
+
+class OrderItem(BaseModel):
+    product_id: int | None = None
+    name: str = Field(..., min_length=1, max_length=80)
+    price: float = Field(..., gt=0)
+    qty: int = Field(default=1, ge=1, le=100)
+
+
+class OrderCreate(BaseModel):
+    mode: str = Field(..., pattern="^(comida|gasolinera|combi)$")
+    station_label: str = Field(default="", max_length=60)
+    items: list[OrderItem] = Field(..., min_length=1)
+    payment_method: str = Field(default="qr", pattern="^(qr|push)$")
+    phone_number: str = Field(default="", max_length=20)
+    expiration: int = Field(default=600, ge=60, le=3600)
+
+
+class ManualMenuInput(BaseModel):
+    raw_text: str = Field(..., min_length=3)
+    save_to_catalog: bool = True
+
+
+def build_voice_announcement(order: dict[str, Any]) -> str:
+    """Construye la frase exacta que cantará la app/bocina al confirmarse el webhook."""
+    amt = float(order["amount"])
+    amt_str = f"{int(amt)}" if amt.is_integer() else f"{amt:.2f}"
+    mode = order["mode"]
+    station = order.get("station_label") or ""
+
+    if mode == "gasolinera":
+        bomba = station or "Bomba asignada"
+        return f"{bomba} pagó {amt_str} pesos, favor de despachar."
+    if mode == "combi":
+        destino = station or "tramo autorizado"
+        return f"Boleto {order['num_ref']} pagado por {amt_str} pesos, {destino}."
+    return f"Pago confirmado de {amt_str} pesos. Orden {order['num_ref']}."
+
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_home() -> HTMLResponse:
+    index_file = STATIC_DIR / "index.html"
+    if not index_file.exists():
+        return HTMLResponse("<h1>VozCoDi MX</h1><p>Falta static/index.html</p>")
+    return HTMLResponse(index_file.read_text(encoding="utf-8"))
+
+
+@app.get("/manifest.json")
+async def serve_manifest() -> Response:
+    manifest_file = STATIC_DIR / "manifest.json"
+    if not manifest_file.exists():
+        raise HTTPException(status_code=404, detail="manifest.json no encontrado")
+    return Response(manifest_file.read_text(encoding="utf-8"), media_type="application/manifest+json")
+
+
+@app.get("/service-worker.js")
+async def serve_sw() -> Response:
+    sw_file = STATIC_DIR / "service-worker.js"
+    if not sw_file.exists():
+        raise HTTPException(status_code=404, detail="service-worker.js no encontrado")
+    return Response(sw_file.read_text(encoding="utf-8"), media_type="application/javascript")
+
+
+@app.get("/api/health")
+async def health_check() -> dict[str, Any]:
+    settings = get_settings()
+    ai_providers = []
+    if settings.gemini_api_key:
+        ai_providers.append("gemini")
+    if settings.cerebras_api_key:
+        ai_providers.append("cerebras")
+    if settings.nvidia_api_key:
+        ai_providers.append("nvidia")
+
+    return {
+        "status": "ok",
+        "db_backend": "supabase" if settings.use_supabase else "sqlite",
+        "pey_api_key_configured": bool(settings.pey_api_key),
+        "pey_webhook_secret_configured": bool(settings.pey_webhook_secret),
+        "pey_bank_account_id_configured": bool(settings.pey_bank_account_id),
+        "ai_providers": ai_providers,
+    }
+
+
+@app.get("/api/pey/accounts")
+async def pey_accounts() -> Any:
+    settings = get_settings()
+    try:
+        data = await get_bank_accounts(settings.pey_api_base, settings.pey_api_key)
+        return {"ok": True, "accounts": data}
+    except PeyApiError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "pey": exc.detail})
+
+
+@app.get("/api/products")
+async def api_list_products(mode: str | None = None) -> dict[str, Any]:
+    settings = get_settings()
+    return {"products": list_products(settings, mode=mode)}
+
+
+@app.post("/api/products")
+async def api_add_product(body: ProductCreate) -> dict[str, Any]:
+    settings = get_settings()
+    created = add_product(
+        settings,
+        mode=body.mode,
+        name=body.name,
+        description=body.description,
+        price=body.price,
+        badge=body.badge,
+    )
+    return {"product": created}
+
+
+@app.delete("/api/products/{product_id}")
+async def api_delete_product(product_id: int) -> dict[str, Any]:
+    settings = get_settings()
+    ok = deactivate_product(settings, product_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return {"deleted": True}
+
+
+@app.post("/api/menu/scan")
+async def api_scan_menu(
+    file: UploadFile = File(...),
+    save_to_catalog: bool = Form(True),
+) -> dict[str, Any]:
+    settings = get_settings()
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="La imagen está vacía.")
+
+    result = await scan_menu_cascade(raw_bytes, file.content_type or "image/jpeg", settings)
+    saved_items: list[dict[str, Any]] = []
+    if save_to_catalog and result["items"]:
+        for item in result["items"]:
+            saved_items.append(
+                add_product(
+                    settings,
+                    mode="comida",
+                    name=item["name"],
+                    description=item["description"],
+                    price=item["price"],
+                    badge="Escaneado IA",
+                )
+            )
+    result["saved_items"] = saved_items
+    return result
+
+
+@app.post("/api/menu/import-text")
+async def api_import_menu_text(body: ManualMenuInput) -> dict[str, Any]:
+    settings = get_settings()
+    parsed = parse_manual_menu_text(body.raw_text)
+    if not parsed:
+        raise HTTPException(
+            status_code=400,
+            detail="Usa el formato: Nombre | Descripción | Precio (ej. Quesadilla | Con queso Oaxaca | 28)",
+        )
+    saved: list[dict[str, Any]] = []
+    if body.save_to_catalog:
+        for item in parsed:
+            saved.append(
+                add_product(
+                    settings,
+                    mode="comida",
+                    name=item["name"],
+                    description=item["description"],
+                    price=item["price"],
+                    badge="Carta",
+                )
+            )
+    return {"items": parsed, "saved_items": saved}
+
+
+@app.post("/api/orders")
+async def api_create_order(body: OrderCreate) -> dict[str, Any]:
+    settings = get_settings()
+    total = round(sum(float(i.price) * int(i.qty) for i in body.items), 2)
+    if total <= 0:
+        raise HTTPException(status_code=400, detail="El monto total debe ser mayor a cero.")
+
+    folio, num_ref = next_folio_and_ref(settings)
+    label_part = f" - {body.station_label}" if body.station_label else ""
+    concept = f"Orden {num_ref}{label_part}"[:40]
+    items_dump = [i.model_dump() for i in body.items]
+
+    order = create_order_record(
+        settings,
+        folio=folio,
+        num_ref=num_ref,
+        mode=body.mode,
+        station_label=body.station_label,
+        items=items_dump,
+        amount=total,
+        concept=concept,
+        payment_method=body.payment_method,
+        phone_number=body.phone_number,
+    )
+
+    try:
+        if body.payment_method == "qr":
+            pey_res = await create_codi_qr(
+                api_base=settings.pey_api_base,
+                api_key=settings.pey_api_key,
+                amount=total,
+                concept=concept,
+                num_ref=num_ref,
+                expiration=body.expiration,
+                bank_account_id=settings.pey_bank_account_id,
+            )
+            order = update_order_pey_data(
+                settings,
+                folio=folio,
+                pey_id=pey_res["pey_id"],
+                qr_string=pey_res["qr_string"],
+                qr_image=pey_res["qr_image"],
+                status="PENDING",
+            )
+        else:
+            pey_res = await create_codi_push(
+                api_base=settings.pey_api_base,
+                api_key=settings.pey_api_key,
+                amount=total,
+                phone_number=body.phone_number,
+                concept=concept,
+                num_ref=num_ref,
+                expiration=body.expiration,
+                bank_account_id=settings.pey_bank_account_id,
+            )
+            order = update_order_pey_data(
+                settings,
+                folio=folio,
+                pey_id=pey_res["pey_id"],
+                status="PENDING",
+            )
+    except PeyApiError as exc:
+        order = update_order_pey_data(
+            settings,
+            folio=folio,
+            status="ERROR",
+            error_message=exc.message,
+        )
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"message": exc.message, "order": order, "pey": exc.detail},
+        )
+
+    await ws_manager.broadcast("order_created", {"order": order})
+    return {"order": order}
+
+
+@app.get("/api/orders")
+async def api_list_orders(limit: int = 30) -> dict[str, Any]:
+    settings = get_settings()
+    return {"orders": list_orders(settings, limit=limit)}
+
+
+@app.get("/api/orders/{folio}")
+async def api_get_order(folio: str) -> dict[str, Any]:
+    settings = get_settings()
+    order = get_order_by_folio(settings, folio=folio)
+    if not order:
+        raise HTTPException(status_code=404, detail="Orden no encontrada")
+    return {"order": order}
+
+
+@app.post("/webhooks/pey")
+async def pey_webhook(request: Request) -> JSONResponse:
+    """Recibe y verifica criptográficamente las notificaciones de pago de Pey."""
+    settings = get_settings()
+    raw_body = await request.body()
+    headers = dict(request.headers)
+
+    try:
+        verified_payload = verify_standard_webhook(raw_body, headers, settings.pey_webhook_secret)
+    except PeyApiError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.message)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail=f"Firma de webhook inválida: {exc}")
+
+    webhook_id = headers.get("webhook-id") or str(verified_payload.get("transactionId") or "")
+    event_type = str(verified_payload.get("type") or "")
+
+    if event_type not in {"codi.qr.payment_received", "codi.pn.payment_received"}:
+        return JSONResponse({"received": True, "ignored_event": event_type})
+
+    pey_id = str(verified_payload.get("codiQrId") or verified_payload.get("codiPnId") or "")
+    num_ref = str(verified_payload.get("numRef") or "")
+    transaction_id = str(verified_payload.get("transactionId") or "")
+    amount = float(verified_payload.get("amount") or 0)
+
+    already_processed, updated_order, note = record_webhook_and_mark_paid(
+        settings=settings,
+        webhook_id=webhook_id,
+        event_type=event_type,
+        pey_id=pey_id,
+        num_ref=num_ref,
+        transaction_id=transaction_id,
+        amount=amount,
+        payload=verified_payload,
+    )
+
+    if already_processed:
+        return JSONResponse({"received": True, "duplicate": True, "note": note})
+
+    if updated_order and updated_order.get("status") == "PAID":
+        announcement = build_voice_announcement(updated_order)
+        await ws_manager.broadcast(
+            "order_paid",
+            {"order": updated_order, "announcement": announcement},
+        )
+
+    return JSONResponse({"received": True, "note": note, "order_status": updated_order.get("status") if updated_order else None})
+
+
+@app.get("/api/corte-dia")
+async def api_daily_summary(date: str | None = None, format: str = "json"):
+    settings = get_settings()
+    summary = get_daily_summary(settings, date_prefix=date)
+
+    if format.lower() == "csv":
+        out = StringIO()
+        writer = csv.writer(out)
+        writer.writerow(["Folio", "Modo", "Estacion/Destino", "Concepto", "Metodo", "Monto MXN", "Transaccion Pey", "Fecha Pago"])
+        for o in summary["paid_orders"]:
+            writer.writerow([
+                o["folio"],
+                o["mode"],
+                o["station_label"],
+                o["concept"],
+                o["payment_method"],
+                f"{float(o['amount']):.2f}",
+                o["transaction_id"],
+                o["paid_at"],
+            ])
+        return PlainTextResponse(
+            out.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename=corte-{summary['date']}.csv"},
+        )
+
+    return summary
+
+
+@app.websocket("/ws/live")
+async def websocket_live(ws: WebSocket) -> None:
+    await ws_manager.connect(ws)
+    try:
+        while True:
+            await ws.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(ws)

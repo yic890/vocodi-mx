@@ -1,0 +1,219 @@
+"""Pruebas unitarias e integración del motor VozCoDi MX (sin dinero real)."""
+
+import asyncio
+import base64
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import httpx
+from standardwebhooks.webhooks import Webhook
+
+from app import config
+from app.ai_scanner import scan_menu_cascade
+from app.database import init_storage
+from app.main import app
+
+
+TEST_SECRET = "whsec_" + base64.b64encode(b"super_secret_test_key_32_bytes!!").decode("ascii")
+
+
+def _configure_temp_env(tmp_path: Path, monkeypatch) -> Path:
+    db_file = tmp_path / "test_vocodi.db"
+    settings = config.Settings(
+        pey_api_base="https://api.pey.mx",
+        pey_api_key="test_api_key_local",
+        pey_webhook_secret=TEST_SECRET,
+        gemini_model="gemini-3.8-flash",
+        db_path=db_file,
+    )
+    init_storage(settings)
+    monkeypatch.setattr(config, "get_settings", lambda: settings)
+    monkeypatch.setattr("app.main.get_settings", lambda: settings)
+    return db_file
+
+
+def test_products_seeded_and_create_qr_order_with_signed_webhook(tmp_path: Path, monkeypatch):
+    _configure_temp_env(tmp_path, monkeypatch)
+
+    fake_pey_qr = {
+        "pey_id": "01TESTQR123",
+        "qr_string": "CODI_DEMO_PAYLOAD_STRING",
+        "qr_image": "data:image/png;base64,AAAA",
+        "raw": {"codiQrId": "01TESTQR123"},
+    }
+
+    async def run_flow():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp_prod = await client.get("/api/products")
+            assert resp_prod.status_code == 200
+            modes = {p["mode"] for p in resp_prod.json()["products"]}
+            assert modes == {"comida", "gasolinera", "combi"}
+
+            with patch("app.main.create_codi_qr", new=AsyncMock(return_value=fake_pey_qr)):
+                resp_order = await client.post(
+                    "/api/orders",
+                    json={
+                        "mode": "gasolinera",
+                        "station_label": "Bomba 4",
+                        "items": [{"name": "Carga Magna $500", "price": 500.0, "qty": 1}],
+                        "payment_method": "qr",
+                    },
+                )
+            assert resp_order.status_code == 200
+            order = resp_order.json()["order"]
+            assert order["folio"] == "ORD-101"
+            assert order["status"] == "PENDING"
+            assert order["pey_id"] == "01TESTQR123"
+
+            bad_resp = await client.post(
+                "/webhooks/pey",
+                content=b'{"type":"codi.qr.payment_received"}',
+                headers={"webhook-id": "msg_bad", "webhook-timestamp": "1700000000", "webhook-signature": "v1,invalid"},
+            )
+            assert bad_resp.status_code == 401
+
+            payload = json.dumps(
+                {
+                    "type": "codi.qr.payment_received",
+                    "codiQrId": "01TESTQR123",
+                    "numRef": order["num_ref"],
+                    "amount": 500,
+                    "transactionId": "TXN_REAL_001",
+                }
+            )
+            wh = Webhook(TEST_SECRET)
+            now_dt = datetime.now(timezone.utc)
+            msg_id = "msg_valid_001"
+            sig = wh.sign(msg_id, now_dt, payload)
+            headers = {
+                "webhook-id": msg_id,
+                "webhook-timestamp": str(int(now_dt.timestamp())),
+                "webhook-signature": sig,
+                "content-type": "application/json",
+            }
+
+            ok_resp = await client.post("/webhooks/pey", content=payload.encode("utf-8"), headers=headers)
+            assert ok_resp.status_code == 200
+            assert ok_resp.json()["order_status"] == "PAID"
+
+            dup_resp = await client.post("/webhooks/pey", content=payload.encode("utf-8"), headers=headers)
+            assert dup_resp.status_code == 200
+            assert dup_resp.json()["duplicate"] is True
+
+            corte = (await client.get("/api/corte-dia")).json()
+            assert corte["paid_orders_count"] == 1
+            assert corte["total_mxn"] == 500.0
+            assert "500" in corte["spoken_summary"]
+
+            csv_resp = await client.get("/api/corte-dia?format=csv")
+            assert csv_resp.status_code == 200
+            assert "ORD-101" in csv_resp.text
+
+    asyncio.run(run_flow())
+
+
+def test_underpayment_webhook_marks_error(tmp_path: Path, monkeypatch):
+    _configure_temp_env(tmp_path, monkeypatch)
+
+    fake_pey_qr = {
+        "pey_id": "01TESTQR999",
+        "qr_string": "CODI_DEMO",
+        "qr_image": "data:image/png;base64,AAAA",
+        "raw": {},
+    }
+
+    async def run_flow():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            with patch("app.main.create_codi_qr", new=AsyncMock(return_value=fake_pey_qr)):
+                order = (
+                    await client.post(
+                        "/api/orders",
+                        json={
+                            "mode": "combi",
+                            "station_label": "Tramo Medio",
+                            "items": [{"name": "Tramo Medio", "price": 14.0, "qty": 1}],
+                            "payment_method": "qr",
+                        },
+                    )
+                ).json()["order"]
+
+            payload = json.dumps(
+                {
+                    "type": "codi.qr.payment_received",
+                    "codiQrId": "01TESTQR999",
+                    "numRef": order["num_ref"],
+                    "amount": 5,
+                    "transactionId": "TXN_UNDER",
+                }
+            )
+            wh = Webhook(TEST_SECRET)
+            now_dt = datetime.now(timezone.utc)
+            msg_id = "msg_under_001"
+            sig = wh.sign(msg_id, now_dt, payload)
+            resp = await client.post(
+                "/webhooks/pey",
+                content=payload.encode("utf-8"),
+                headers={
+                    "webhook-id": msg_id,
+                    "webhook-timestamp": str(int(now_dt.timestamp())),
+                    "webhook-signature": sig,
+                },
+            )
+            assert resp.status_code == 200
+            assert resp.json()["order_status"] == "ERROR"
+
+    asyncio.run(run_flow())
+
+
+def test_ai_cascade_falls_back_from_gemini_to_cerebras():
+    settings = config.Settings(
+        gemini_api_key="fake-gemini",
+        gemini_model="gemini-3.8-flash",
+        cerebras_api_key="fake-cerebras",
+        cerebras_model="qwen-3.8-27b",
+        nvidia_api_key="fake-nvidia",
+    )
+
+    async def fail_gemini(*_args, **_kwargs):
+        raise RuntimeError("HTTP 429 rate limit")
+
+    async def ok_openai_compat(url, **_kwargs):
+        assert "cerebras.ai" in url
+        return '[{"name": "Quesadilla de Queso", "description": "Tortilla recién hecha", "price": 25}]'
+
+    async def run_flow():
+        with (
+            patch("app.ai_scanner._scan_gemini", side_effect=fail_gemini),
+            patch("app.ai_scanner._scan_openai_compatible", side_effect=ok_openai_compat),
+        ):
+            res = await scan_menu_cascade(b"fake-jpg", "image/jpeg", settings)
+        assert res["provider"] == "cerebras:qwen-3.8-27b"
+        assert len(res["items"]) == 1
+        assert res["items"][0]["price"] == 25.0
+        assert res["attempts"][0]["status"] == "error"
+
+    asyncio.run(run_flow())
+
+
+def test_pwa_manifest_and_health(tmp_path: Path, monkeypatch):
+    _configure_temp_env(tmp_path, monkeypatch)
+
+    async def run_flow():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            health = await client.get("/api/health")
+            assert health.status_code == 200
+            assert health.json()["db_backend"] == "sqlite"
+
+            manifest = await client.get("/manifest.json")
+            assert manifest.status_code == 200
+            assert manifest.json()["short_name"] == "VozCoDi MX"
+
+            sw = await client.get("/service-worker.js")
+            assert sw.status_code == 200
+
+    asyncio.run(run_flow())
