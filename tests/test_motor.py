@@ -216,6 +216,10 @@ def test_pwa_manifest_and_health(tmp_path: Path, monkeypatch):
             sw = await client.get("/service-worker.js")
             assert sw.status_code == 200
 
+            acc = await client.get("/api/pey/accounts")
+            assert acc.status_code == 200
+            assert acc.json()["configured_by_id"] is False
+
     asyncio.run(run_flow())
 
 

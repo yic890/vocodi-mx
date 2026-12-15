@@ -33,7 +33,7 @@ from app.pey_client import (
     PeyApiError,
     create_codi_push,
     create_codi_qr,
-    get_bank_accounts,
+    get_bank_account_detail,
     verify_standard_webhook,
 )
 
@@ -220,9 +220,24 @@ async def synthesize_voice(
 @app.get("/api/pey/accounts")
 async def pey_accounts() -> Any:
     settings = get_settings()
+    if not settings.pey_api_key:
+        raise HTTPException(status_code=400, detail={"message": "Falta configurar PEY_API_KEY en las variables."})
+
+    if not settings.pey_bank_account_id:
+        return {
+            "ok": True,
+            "configured_by_id": False,
+            "message": "Cuenta vinculada directo a tu API Key en portal.pey.mx.",
+            "accounts": [],
+        }
+
     try:
-        data = await get_bank_accounts(settings.pey_api_base, settings.pey_api_key)
-        return {"ok": True, "accounts": data}
+        data = await get_bank_account_detail(
+            settings.pey_api_base,
+            settings.pey_api_key,
+            settings.pey_bank_account_id,
+        )
+        return {"ok": True, "configured_by_id": True, "accounts": [data] if isinstance(data, dict) else data}
     except PeyApiError as exc:
         raise HTTPException(status_code=exc.status_code, detail={"message": exc.message, "pey": exc.detail})
 

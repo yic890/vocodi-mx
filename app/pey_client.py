@@ -43,17 +43,19 @@ def normalize_qr_image(raw_image: str | None, qr_string: str) -> str:
     return ""
 
 
-async def get_bank_accounts(api_base: str, api_key: str) -> Any:
-    """Consulta las cuentas bancarias registradas bajo la cuenta/API Key en Pey."""
+async def get_bank_account_detail(api_base: str, api_key: str, bank_account_id: str) -> Any:
+    """Consulta una cuenta bancaria específica por ID (GET /bank-account/:id)."""
     if not api_key:
         raise PeyApiError("Falta configurar PEY_API_KEY en el archivo .env", status_code=400)
+    if not bank_account_id:
+        return None
 
     headers = {"Authorization": f"Bearer {api_key}"}
     async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.get(f"{api_base}/bank-account", headers=headers)
+        resp = await client.get(f"{api_base}/bank-account/{bank_account_id}", headers=headers)
         if resp.status_code >= 400:
             raise PeyApiError(
-                f"Pey respondió {resp.status_code} al consultar cuentas bancarias.",
+                f"Pey respondió {resp.status_code} al consultar la cuenta bancaria {bank_account_id}.",
                 status_code=resp.status_code,
                 detail=_safe_json(resp),
             )

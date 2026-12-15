@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#070b14" />
-  <title>VozCoDi MX — Cobros CoDi con Voz y AR para Negocios</title>
+  <meta name="theme-color" content="#0a0a0c" />
+  <title>VozCoDi — Cobros CoDi Instantáneos</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -13,54 +13,51 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="aurora-bg" aria-hidden="true"></div>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">CoDi</div>
+        <div>
+          <h1>VozCoDi</h1>
+          <p class="brand-sub">0% comisión · Confirmación por voz</p>
+        </div>
+      </div>
 
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo-dot">CoDi</div>
-      <div>
-        <h1>VozCoDi MX</h1>
-        <p class="subtitle">Motor único CoDi + Pey · 0% comisión · Confirmación por voz</p>
+      <div class="header-tools">
+        <span id="env-status" class="status-dot pill-warn">Conectando...</span>
+        <span id="ws-status" class="status-dot pill-muted">En vivo</span>
+
+        <div class="voice-pill-group">
+          <select id="voice-select" class="voice-select" aria-label="Voz">
+            <option value="dalia">Dalia MX</option>
+            <option value="jorge">Jorge MX</option>
+          </select>
+          <button id="btn-toggle-voice" class="btn-voice off" type="button" aria-pressed="false">
+            🔇 Silencio
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="topbar-actions">
-      <span id="env-status" class="pill pill-warn">Revisando...</span>
-      <span id="account-pill" class="pill pill-muted" title="Cuenta bancaria conectada en Pey">🏦 Cuenta Pey: ...</span>
-      <span id="ws-status" class="pill pill-muted">WS...</span>
-
-      <div class="voice-controls">
-        <select id="voice-select" class="voice-select" aria-label="Voz de confirmación">
-          <option value="dalia">Voz: Dalia (MX)</option>
-          <option value="jorge">Voz: Jorge (MX)</option>
-        </select>
-        <button id="btn-toggle-voice" class="btn btn-accent" type="button" aria-pressed="false">
-          🔇 Bocina Silenciada (Activar)
-        </button>
-      </div>
-    </div>
+    <nav class="desktop-nav" role="tablist" aria-label="Modos de cobro">
+      <button class="tab active" data-tab="comida" type="button">🌮 Puesto de Comida</button>
+      <button class="tab" data-tab="gasolinera" type="button">⛽ Gasolinera</button>
+      <button class="tab" data-tab="combi" type="button">🚐 Combi / Ruta</button>
+      <button class="tab" data-tab="guia" type="button">🏦 Cuenta y Ahorro</button>
+      <button class="tab" data-tab="corte" type="button">📊 Corte del Día</button>
+    </nav>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="Giros y herramientas">
-    <button class="tab active" data-tab="comida" type="button">🌮 Puesto de Comida (AR)</button>
-    <button class="tab" data-tab="gasolinera" type="button">⛽ Gasolinera (Bocina)</button>
-    <button class="tab" data-tab="combi" type="button">🚐 Combi / Ruta</button>
-    <button class="tab" data-tab="guia" type="button">🏦 Cuenta y Beneficios CoDi</button>
-    <button class="tab" data-tab="corte" type="button">📊 Corte del Día</button>
-  </nav>
-
-  <main class="layout">
-    <section class="main-panel">
+  <main class="app-shell">
+    <section class="workspace-col">
       <!-- TAB 1: PUESTO DE COMIDA + AR -->
       <div id="tab-comida" class="tab-pane active">
-        <div class="card-header-row">
+        <div class="section-head">
           <div>
-            <h2>Puesto de Comida / PyME</h2>
-            <p class="muted">Cada cobro lleva folio único para no confundir clientes. Activa la Vista AR para mostrar precios con descripción y pago CoDi directo.</p>
+            <h2>Puesto de Comida</h2>
+            <p class="subcopy">Toca para sumar a la cuenta o abre la Vista AR para mostrar precios con descripción.</p>
           </div>
-          <div class="btn-group">
-            <button id="btn-toggle-ar" class="btn btn-primary" type="button">📷 Abrir Vista AR (Precios + CoDi)</button>
-          </div>
+          <button id="btn-toggle-ar" class="btn btn-dark" type="button">📷 Vista AR (Precios + CoDi)</button>
         </div>
 
         <!-- MODO AR EXCLUSIVO PARA PUESTOS DE COMIDA (solo precio + descripción + botones CoDi) -->
@@ -72,48 +69,52 @@
           <div class="ar-corner br"></div>
           <div class="ar-overlay">
             <div class="ar-hud-top">
-              <span class="ar-badge">● VISTA AR · PUESTO DE COMIDA</span>
-              <button id="btn-close-ar" class="btn btn-sm btn-danger" type="button">Cerrar AR</button>
+              <span class="ar-badge">● AR ACTIVA · PUESTO DE COMIDA</span>
+              <button id="btn-close-ar" class="btn btn-sm btn-danger" type="button">Cerrar</button>
             </div>
-            <p class="ar-hint">Precios con descripción sobre cámara en vivo. Selecciona o cobra directo con CoDi:</p>
+            <p class="ar-hint">Precios con descripción sobre cámara en vivo · Toca para sumar y cobrar con CoDi:</p>
             <div id="ar-price-cards" class="ar-cards-grid"></div>
             <div class="ar-hud-bottom">
               <div class="ar-total-box">
-                <span>Cuenta actual:</span>
+                <span>Cuenta actual</span>
                 <strong id="ar-total-amount">$0.00 MXN</strong>
               </div>
               <div class="ar-pay-actions">
-                <button id="btn-ar-pay-qr" class="btn btn-success" type="button">Cobrar con QR CoDi</button>
-                <button id="btn-ar-pay-push" class="btn btn-accent" type="button">Cobrar por Celular (Push)</button>
+                <button id="btn-ar-pay-qr" class="btn btn-emerald" type="button">QR CoDi</button>
+                <button id="btn-ar-pay-push" class="btn btn-dark" type="button">CoDi Push</button>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="grid-two-sub">
-          <div class="subcard glass">
-            <h3>1. Menú rápido (toca para sumar)</h3>
-            <div id="comida-products" class="products-grid"></div>
+        <div class="card mt-md">
+          <div class="card-title-row">
+            <h3>Menú rápido</h3>
+            <span class="chip">Toca para agregar</span>
+          </div>
+          <div id="comida-products" class="products-grid"></div>
+        </div>
+
+        <div class="grid-two mt-md">
+          <div class="card">
+            <h3>Escanear carta con IA</h3>
+            <p class="subcopy small">Sube foto de tu menú o cartulina (Cascada: Gemini · Cerebras · NVIDIA).</p>
+            <form id="form-scan-menu" class="stack-form mt-sm">
+              <input id="scan-file" type="file" accept="image/*" />
+              <button class="btn btn-dark" type="submit">✨ Extraer precios de la foto</button>
+              <p id="scan-feedback" class="subcopy small"></p>
+            </form>
           </div>
 
-          <div class="subcard glass">
-            <h3>2. Escáner de Carta (IA) o Alta Manual</h3>
-            <form id="form-scan-menu" class="stack-form">
-              <label class="field-label">Foto de carta / cartulina (Cascada IA: Gemini · Cerebras · NVIDIA):</label>
-              <input id="scan-file" type="file" accept="image/*" />
-              <button class="btn btn-primary" type="submit">✨ Escanear carta con IA</button>
-              <p id="scan-feedback" class="muted small"></p>
-            </form>
-
-            <hr class="divider" />
-
-            <form id="form-add-product" class="stack-form">
-              <label class="field-label">Agregar platillo manual (aparece en caja y en AR):</label>
+          <div class="card">
+            <h3>Agregar platillo manual</h3>
+            <p class="subcopy small">Aparece en tu caja y en las tarjetas de Vista AR.</p>
+            <form id="form-add-product" class="stack-form mt-sm">
               <input id="prod-name" type="text" placeholder="Nombre (ej. Quesadilla de Tinga)" required />
               <input id="prod-desc" type="text" placeholder="Descripción corta (ej. Con crema y queso)" required />
               <div class="row-gap">
                 <input id="prod-price" type="number" step="0.01" min="0.01" placeholder="Precio MXN" required />
-                <button class="btn btn-secondary" type="submit">+ Agregar</button>
+                <button class="btn btn-coral" type="submit">+ Guardar</button>
               </div>
             </form>
           </div>
@@ -122,11 +123,15 @@
 
       <!-- TAB 2: GASOLINERA -->
       <div id="tab-gasolinera" class="tab-pane">
-        <h2>Gasolinera — Despacho Seguro con Bocina</h2>
-        <p class="muted">La caja opera en zona segura conectada a la bocina de la isla. Cuando entra el webhook de Pey, la bocina canta qué bomba ya quedó pagada.</p>
+        <div class="section-head">
+          <div>
+            <h2>Gasolinera · Despacho con Bocina</h2>
+            <p class="subcopy">Cobra desde zona segura. Al llegar el pago, la bocina anuncia la bomba pagada.</p>
+          </div>
+        </div>
 
-        <div class="subcard glass mt-1">
-          <h3>1. Selecciona la Bomba</h3>
+        <div class="card mt-md">
+          <h3>1. Elige la Bomba</h3>
           <div id="pump-selector" class="pill-selector">
             <button type="button" class="select-pill active" data-pump="Bomba 1">⛽ Bomba 1</button>
             <button type="button" class="select-pill" data-pump="Bomba 2">⛽ Bomba 2</button>
@@ -136,94 +141,96 @@
             <button type="button" class="select-pill" data-pump="Bomba 6">⛽ Bomba 6</button>
           </div>
 
-          <h3 class="mt-1">2. Monto o carga</h3>
+          <h3 class="mt-md">2. Carga o monto</h3>
           <div id="gasolinera-products" class="products-grid"></div>
 
-          <div class="row-gap mt-1">
-            <input id="gas-custom-amount" type="number" step="0.01" min="0.01" placeholder="Monto libre ej. 742.50" />
-            <button id="btn-gas-add-custom" class="btn btn-secondary" type="button">Asignar monto</button>
+          <div class="row-gap mt-md">
+            <input id="gas-custom-amount" type="number" step="0.01" min="0.01" placeholder="Monto exacto ej. 742.50" />
+            <button id="btn-gas-add-custom" class="btn btn-dark" type="button">Asignar</button>
           </div>
         </div>
       </div>
 
       <!-- TAB 3: COMBI / RUTA -->
       <div id="tab-combi" class="tab-pane">
-        <h2>Combi / Transporte Público — Tarifa Sellada por Tramo</h2>
-        <p class="muted">El monto va bloqueado dentro del QR dinámico: el pasajero no puede pagar menos del tramo seleccionado y cada boleto lleva su folio único.</p>
+        <div class="section-head">
+          <div>
+            <h2>Combi / Transporte</h2>
+            <p class="subcopy">El monto queda sellado dentro del QR dinámico por tramo para evitar pagos incompletos.</p>
+          </div>
+        </div>
 
-        <div class="subcard glass mt-1">
-          <label class="field-label" for="combi-dest">Destino / Parada de referencia:</label>
+        <div class="card mt-md">
+          <label class="field-label" for="combi-dest">Destino o parada</label>
           <input id="combi-dest" type="text" value="Metro Pantitlán" placeholder="Ej. Metro Pantitlán / Centro" />
 
-          <h3 class="mt-1">Selecciona tarifa por km / tramo</h3>
+          <h3 class="mt-md">Tarifa por km / tramo</h3>
           <div id="combi-products" class="products-grid"></div>
         </div>
       </div>
 
-      <!-- TAB 4: GUÍA DE CUENTA Y BENEFICIOS CODI / PEY -->
+      <!-- TAB 4: GUÍA Y BENEFICIOS -->
       <div id="tab-guia" class="tab-pane">
-        <h2>Guía para Dueños + Beneficios de CoDi y Pey</h2>
+        <div class="section-head">
+          <div>
+            <h2>Cuenta Bancaria y Ahorro CoDi</h2>
+            <p class="subcopy">Todo lo que un dueño necesita saber para empezar a cobrar con 0% de comisión.</p>
+          </div>
+        </div>
 
-        <div class="grid-two-sub">
-          <div class="subcard glass">
-            <h3>🏦 ¿No tienes cuenta bancaria aún? Pasos en 5 minutos</h3>
+        <div class="grid-two mt-md">
+          <div class="card">
+            <h3>🏦 ¿Aún no tienes cuenta? Abre una en 5 min</h3>
             <ol class="guide-list">
-              <li><strong>Por qué la necesitas:</strong> CoDi deposita directo a tu banco (nosotros nunca retenemos dinero ajeno).</li>
-              <li><strong>Abre una cuenta digital gratis:</strong> Desde tu celular puedes abrir una cuenta Nivel 2 en bancos o fintech mexicanas participantes de SPEI/CoDi sin ir a sucursal ni mantener saldo mínimo.</li>
-              <li><strong>Ubica tu CLABE (18 dígitos):</strong> Copia tu CLABE interbancaria desde la app de tu banco.</li>
-              <li><strong>Conéctala en Pey:</strong> Entra a <em>portal.pey.mx → Finanzas</em> y pega tu CLABE (tarda hasta 5 días hábiles con Banxico; para probar hoy mismo puedes usar la CLABE de prueba oficial de Pey con $0.01).</li>
-              <li><strong>Un solo dueño para 10–15 empleados:</strong> Tus meseros o despachadores no necesitan cuenta propia; todos cobran directo a tu CLABE y la app separa las ventas por folio.</li>
+              <li><strong>Depósito directo a tu banco:</strong> Ni VozCoDi ni Pey retienen tu dinero.</li>
+              <li><strong>Cuenta digital gratis:</strong> Abre una cuenta Nivel 2 desde tu celular en bancos o fintech con SPEI/CoDi sin saldo mínimo.</li>
+              <li><strong>Copia tu CLABE (18 dígitos)</strong> desde la app de tu banco.</li>
+              <li><strong>Conéctala en Pey:</strong> En <em>portal.pey.mx → Finanzas</em> (tarda hasta 5 días hábiles con Banxico; para probar hoy usa la CLABE de prueba oficial).</li>
+              <li><strong>Equipo de 1 a 15 personas:</strong> Solo el dueño conecta su CLABE; todos los meseros cobran a la misma cuenta por folio único.</li>
             </ol>
           </div>
 
-          <div class="subcard glass">
-            <h3>💰 Calculadora de Ahorro (CoDi + Pey vs Terminal)</h3>
-            <p class="muted small">Compara cuánto dinero te quitan las comisiones tradicionales (~3.5% + IVA) frente a 0% con CoDi.</p>
-            <label class="field-label" for="calc-daily">¿Cuánto vendes al día en pesos (MXN)?</label>
+          <div class="card">
+            <h3>💰 Calculadora vs Terminal Bancaria</h3>
+            <p class="subcopy small">Compara comisiones tradicionales (~3.5% + IVA) frente a $0 con CoDi.</p>
+            <label class="field-label mt-sm" for="calc-daily">¿Cuánto vendes al día (MXN)?</label>
             <input id="calc-daily" type="number" value="2000" min="100" step="100" />
-            <div class="calc-results">
-              <div><span>Pierdes al mes con terminal:</span> <strong id="calc-loss-month" class="text-danger">$2,436 MXN</strong></div>
-              <div><span>Pierdes al año con terminal:</span> <strong id="calc-loss-year" class="text-danger">$29,638 MXN</strong></div>
-              <div><span>Comisión con CoDi + Pey:</span> <strong class="text-success">$0.00 MXN (Tu dinero completo)</strong></div>
+            <div class="calc-box mt-sm">
+              <div class="calc-row"><span>Pierdes al mes con terminal</span><strong id="calc-loss-month" class="text-danger">$2,436 MXN</strong></div>
+              <div class="calc-row"><span>Pierdes al año con terminal</span><strong id="calc-loss-year" class="text-danger">$29,638 MXN</strong></div>
+              <div class="calc-row"><span>Comisión con CoDi + Pey</span><strong class="text-emerald">$0.00 MXN</strong></div>
             </div>
-
-            <h4 class="mt-1">Ventajas clave</h4>
-            <ul class="guide-list">
-              <li><strong>0% de comisión</strong> por transacción CoDi.</li>
-              <li><strong>Dinero inmediato</strong> en tu cuenta 24/7 vía SPEI.</li>
-              <li><strong>Cero capturas falsas:</strong> La app solo canta el pago cuando llega el webhook criptográfico de Pey.</li>
-            </ul>
           </div>
         </div>
       </div>
 
-      <!-- TAB 5: CORTE DE CAJA DIARIO -->
+      <!-- TAB 5: CORTE DEL DÍA -->
       <div id="tab-corte" class="tab-pane">
-        <div class="card-header-row">
+        <div class="section-head">
           <div>
-            <h2>Corte de Caja del Día</h2>
-            <p class="muted">Solo suma pagos confirmados realmente por Webhook de Pey.</p>
+            <h2>Corte de Caja Diario</h2>
+            <p class="subcopy">Solo suma cobros reales confirmados por Webhook criptográfico de Pey.</p>
           </div>
           <div class="btn-group">
-            <button id="btn-speak-corte" class="btn btn-accent" type="button">🔊 Escuchar corte por voz</button>
-            <a class="btn btn-secondary" href="/api/corte-dia?format=csv" target="_blank">⬇️ Descargar CSV</a>
+            <button id="btn-speak-corte" class="btn btn-dark" type="button">🔊 Escuchar corte</button>
+            <a class="btn btn-outline" href="/api/corte-dia?format=csv" target="_blank">⬇️ CSV</a>
           </div>
         </div>
 
-        <div class="kpi-grid">
-          <div class="kpi-card glass"><span>Total cobrado hoy</span><strong id="kpi-total">$0.00</strong></div>
-          <div class="kpi-card glass"><span>Cobros confirmados</span><strong id="kpi-paid">0</strong></div>
-          <div class="kpi-card glass"><span>Ahorro vs terminal</span><strong id="kpi-saved" class="text-success">$0.00</strong></div>
-          <div class="kpi-card glass"><span>Más vendido</span><strong id="kpi-top">-</strong></div>
+        <div class="kpi-grid mt-md">
+          <div class="kpi-card"><span>Total cobrado</span><strong id="kpi-total">$0.00</strong></div>
+          <div class="kpi-card"><span>Cobros reales</span><strong id="kpi-paid">0</strong></div>
+          <div class="kpi-card"><span>Ahorro comisiones</span><strong id="kpi-saved" class="text-emerald">$0.00</strong></div>
+          <div class="kpi-card"><span>Estrella del día</span><strong id="kpi-top">-</strong></div>
         </div>
 
-        <div class="subcard glass mt-1">
-          <h3>Desglose por giro</h3>
-          <div id="corte-by-mode" class="mode-breakdown"></div>
+        <div class="card mt-md">
+          <h3>Por giro</h3>
+          <div id="corte-by-mode" class="kpi-grid mt-sm"></div>
         </div>
 
-        <div class="subcard glass mt-1">
-          <h3>Historial de órdenes recientes</h3>
+        <div class="card mt-md">
+          <h3>Movimientos recientes</h3>
           <div class="table-wrap">
             <table>
               <thead>
@@ -243,76 +250,83 @@
       </div>
     </section>
 
-    <!-- PANEL DERECHO: CUENTA CONECTADA + CARRITO + COBRO CODI EN VIVO -->
-    <aside id="checkout-panel" class="checkout-panel">
-      <div class="subcard glass account-card">
-        <div class="card-header-row">
-          <span class="field-label">Cuenta receptora Pey</span>
-          <button id="btn-refresh-account" class="btn btn-sm btn-ghost" type="button">↻ Revisar</button>
+    <!-- PANEL DERECHO ESTILO TERMINAL CLIP -->
+    <aside id="checkout-panel" class="checkout-col">
+      <div class="card account-strip">
+        <div class="card-title-row">
+          <span class="field-label">Cuenta Pey receptora</span>
+          <button id="btn-refresh-account" class="btn-link" type="button">↻ Revisar</button>
         </div>
-        <div id="account-detail" class="account-detail">Consultando cuenta conectada en Pey...</div>
+        <div id="account-detail" class="account-detail">Verificando conexión Pey...</div>
       </div>
 
-      <div class="subcard glass mt-1">
-        <div class="card-header-row">
-          <h3>Cuenta Actual</h3>
+      <div class="card checkout-card mt-sm">
+        <div class="card-title-row">
+          <span class="field-label">Total a cobrar</span>
           <div class="btn-group">
-            <button id="btn-quick-penny" class="btn btn-sm btn-secondary" type="button" title="Cargar $0.01 de prueba rápida">⚡ $0.01</button>
-            <button id="btn-clear-cart" class="btn btn-sm btn-ghost" type="button">Limpiar</button>
+            <button id="btn-quick-penny" class="chip-btn" type="button">⚡ $0.01</button>
+            <button id="btn-clear-cart" class="chip-btn" type="button">Limpiar</button>
           </div>
         </div>
+
+        <div id="cart-total" class="clip-amount">$0.00 MXN</div>
 
         <div id="cart-items" class="cart-list">
-          <p class="muted small">Selecciona productos o un monto para cobrar.</p>
+          <p class="subcopy small">Toca productos a la izquierda para cobrar.</p>
         </div>
 
-        <div class="total-bar">
-          <span>Total a cobrar</span>
-          <strong id="cart-total">$0.00 MXN</strong>
-        </div>
-
-        <div class="stack-form mt-1">
-          <label class="field-label" for="push-phone">Opcional (solo para CoDi Push — celular 10 dígitos):</label>
-          <input id="push-phone" type="tel" maxlength="10" placeholder="Ej. 5512345678" />
-          <div class="btn-group-col">
-            <button id="btn-pay-qr" class="btn btn-primary btn-lg" type="button">📱 Generar QR CoDi</button>
-            <button id="btn-pay-push" class="btn btn-accent" type="button">📲 Enviar CoDi Push a Celular</button>
-          </div>
+        <div class="stack-form mt-md">
+          <input id="push-phone" type="tel" maxlength="10" placeholder="Celular 10 dígitos (solo para CoDi Push)" />
+          <button id="btn-pay-qr" class="btn btn-dark btn-lg" type="button">📱 Cobrar con QR CoDi</button>
+          <button id="btn-pay-push" class="btn btn-emerald" type="button">📲 Enviar CoDi Push</button>
         </div>
       </div>
 
-      <div id="active-order-card" class="subcard glass mt-1 hidden">
-        <div class="card-header-row">
-          <h3 id="active-folio">Orden #---</h3>
-          <span id="active-badge" class="pill pill-warn">PENDING</span>
+      <div id="active-order-card" class="card receipt-card mt-sm hidden">
+        <div class="card-title-row">
+          <strong id="active-folio">Orden #---</strong>
+          <span id="active-badge" class="status-dot pill-warn">PENDING</span>
         </div>
-        <p id="active-concept" class="muted small"></p>
+        <p id="active-concept" class="subcopy small mt-xs"></p>
         <p id="active-timer" class="timer-pill hidden"></p>
+
         <div id="active-qr-wrap" class="qr-box hidden">
           <img id="active-qr-img" alt="Código QR CoDi" />
-          <p class="qr-help">Cliente: abre la app de tu banco → <strong>CoDi → Pagar</strong> y escanea este QR.</p>
+          <p class="qr-help">Cliente: abre tu app del banco → <strong>CoDi → Pagar</strong> y escanea este QR.</p>
         </div>
+
         <div id="active-paid-banner" class="paid-banner hidden">
           ✅ ¡PAGO CONFIRMADO POR WEBHOOK!
         </div>
         <p id="active-error" class="error-box hidden"></p>
       </div>
 
-      <div class="subcard glass mt-1">
-        <h3>Último aviso de voz / bocina</h3>
-        <p id="last-voice-box" class="voice-log">Toca "Bocina Silenciada (Activar)" arriba para escuchar confirmaciones en tiempo real.</p>
+      <div class="card voice-card mt-sm">
+        <div class="card-title-row">
+          <span class="field-label">Último aviso de voz</span>
+        </div>
+        <p id="last-voice-box" class="voice-log">Activa la bocina arriba para escuchar confirmaciones en tiempo real.</p>
       </div>
     </aside>
   </main>
 
-  <!-- Barra rápida inferior visible solo en celular cuando hay saldo en carrito -->
+  <!-- Barra rápida en móvil encima del bottom-nav -->
   <div id="mobile-cart-bar" class="mobile-cart-bar hidden">
     <div>
-      <span class="small muted">Por cobrar</span>
+      <span class="subcopy small">Total</span>
       <strong id="mobile-cart-total">$0.00 MXN</strong>
     </div>
-    <button id="btn-go-checkout" class="btn btn-primary" type="button">Ir a Cobrar ↓</button>
+    <button id="btn-go-checkout" class="btn btn-emerald" type="button">Cobrar ahora</button>
   </div>
+
+  <!-- Bottom Navigation estilo Uber / Clip para móvil y tablet -->
+  <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
+    <button class="m-tab active" data-tab="comida" type="button"><span>🌮</span><small>Comida</small></button>
+    <button class="m-tab" data-tab="gasolinera" type="button"><span>⛽</span><small>Bomba</small></button>
+    <button class="m-tab" data-tab="combi" type="button"><span>🚐</span><small>Combi</small></button>
+    <button class="m-tab" data-tab="guia" type="button"><span>🏦</span><small>Cuenta</small></button>
+    <button class="m-tab" data-tab="corte" type="button"><span>📊</span><small>Corte</small></button>
+  </nav>
 
   <script src="/static/app.js"></script>
 </body>

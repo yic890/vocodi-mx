@@ -23,8 +23,7 @@ function playChime() {
     if (!state.audioCtx) state.audioCtx = new AudioContextClass();
     if (state.audioCtx.state === "suspended") state.audioCtx.resume();
     const now = state.audioCtx.currentTime;
-    const notes = [880, 1174.66];
-    notes.forEach((freq, idx) => {
+    [880, 1174.66].forEach((freq, idx) => {
       const osc = state.audioCtx.createOscillator();
       const gain = state.audioCtx.createGain();
       osc.type = "sine";
@@ -38,7 +37,7 @@ function playChime() {
       osc.stop(now + idx * 0.11 + 0.3);
     });
   } catch {
-    // Silencioso si el navegador bloquea AudioContext
+    // Ignorar si está bloqueado por políticas de audio
   }
 }
 
@@ -89,7 +88,7 @@ async function speak(text) {
     const audio = new Audio(audioUrl);
     state.currentAudio = audio;
     audio.onended = () => URL.revokeObjectURL(audioUrl);
-    await new Promise((resolve) => setTimeout(resolve, 230));
+    await new Promise((resolve) => setTimeout(resolve, 220));
     await audio.play();
   } catch {
     speakBrowserFallback(text);
@@ -108,14 +107,12 @@ voiceSelect.addEventListener("change", () => {
 
 function updateVoiceButtonUI() {
   if (state.voiceEnabled) {
-    voiceBtn.textContent = "🔊 Bocina Activa (Silenciar)";
-    voiceBtn.classList.remove("btn-accent");
-    voiceBtn.classList.add("btn-success");
+    voiceBtn.textContent = "🔊 Bocina Activa";
+    voiceBtn.className = "btn-voice on";
     voiceBtn.setAttribute("aria-pressed", "true");
   } else {
-    voiceBtn.textContent = "🔇 Bocina Silenciada (Activar)";
-    voiceBtn.classList.remove("btn-success");
-    voiceBtn.classList.add("btn-accent");
+    voiceBtn.textContent = "🔇 Silencio";
+    voiceBtn.className = "btn-voice off";
     voiceBtn.setAttribute("aria-pressed", "false");
   }
 }
@@ -132,24 +129,28 @@ voiceBtn.addEventListener("click", () => {
   }
 });
 
-// Navegación por pestañas
-document.querySelectorAll(".tab").forEach((tabBtn) => {
-  tabBtn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
-    tabBtn.classList.add("active");
-    const target = tabBtn.dataset.tab;
-    document.getElementById(`tab-${target}`).classList.add("active");
-    if (["comida", "gasolinera", "combi"].includes(target)) {
-      if (state.mode !== target) {
-        state.mode = target;
-        state.cart = [];
-        renderCart();
-      }
-      if (target !== "comida") stopAR();
-    }
-    if (target === "corte") loadCorte();
+// Sincroniza tabs desktop y bottom-nav móvil
+function activateTab(target) {
+  document.querySelectorAll(".tab, .m-tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === target);
   });
+  document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+  const pane = document.getElementById(`tab-${target}`);
+  if (pane) pane.classList.add("active");
+
+  if (["comida", "gasolinera", "combi"].includes(target)) {
+    if (state.mode !== target) {
+      state.mode = target;
+      state.cart = [];
+      renderCart();
+    }
+    if (target !== "comida") stopAR();
+  }
+  if (target === "corte") loadCorte();
+}
+
+document.querySelectorAll(".tab, .m-tab").forEach((btn) => {
+  btn.addEventListener("click", () => activateTab(btn.dataset.tab));
 });
 
 // Selector de bomba en Gasolinera
@@ -170,71 +171,54 @@ async function loadHealth() {
     const aiTag = (data.ai_providers || []).length ? `IA:${data.ai_providers.length}` : "IA:0";
     if (data.pey_api_key_configured && data.pey_webhook_secret_configured) {
       el.textContent = `Pey OK · ${dbTag} · ${aiTag}`;
-      el.className = "pill pill-ok";
+      el.className = "status-dot pill-ok";
     } else {
-      el.textContent = `Falta .env Pey · ${dbTag} · ${aiTag}`;
-      el.className = "pill pill-warn";
+      el.textContent = `Falta Pey · ${dbTag} · ${aiTag}`;
+      el.className = "status-dot pill-warn";
     }
   } catch {
     const el = document.getElementById("env-status");
-    el.textContent = "Error de conexión";
-    el.className = "pill pill-err";
+    el.textContent = "Sin red";
+    el.className = "status-dot pill-err";
   }
 }
 
 async function loadPeyAccounts() {
-  const pill = document.getElementById("account-pill");
   const detail = document.getElementById("account-detail");
   try {
     const res = await fetch("/api/pey/accounts");
     const data = await res.json();
     if (!res.ok) {
-      const msg = data?.detail?.message || "Sin acceso a cuentas Pey";
-      pill.textContent = "🏦 Cuenta Pey: revisar";
-      pill.className = "pill pill-warn";
+      const msg = data?.detail?.message || "No se pudo validar la cuenta en Pey.";
       detail.innerHTML = `<span class="text-danger">${escapeHtml(msg)}</span>`;
       return;
     }
 
-    const raw = data.accounts;
-    const list = Array.isArray(raw)
-      ? raw
-      : Array.isArray(raw?.bankAccounts)
-      ? raw.bankAccounts
-      : Array.isArray(raw?.data)
-      ? raw.data
-      : [];
-
-    if (!list.length) {
-      pill.textContent = "🏦 Sin cuenta CLABE";
-      pill.className = "pill pill-warn";
-      detail.textContent = "No hay cuentas conectadas todavía en portal.pey.mx -> Finanzas.";
+    if (!data.configured_by_id) {
+      detail.innerHTML = `
+        <div>✅ <strong>${escapeHtml(data.message)}</strong></div>
+        <div class="subcopy small">Para mostrar estatus exacto aquí, agrega <code>PEY_BANK_ACCOUNT_ID</code> en Railway.</div>
+      `;
       return;
     }
 
-    const activeAcc = list.find((a) => String(a.codiStatus || a.status || "").toUpperCase() === "ACTIVE");
-    const shown = activeAcc || list[0];
-    const status = String(shown.codiStatus || shown.status || "DESCONOCIDO").toUpperCase();
-    const clabe = String(shown.clabe || "");
-    const tail = clabe ? `****${clabe.slice(-4)}` : "";
-    const holder = shown.accountHolderName || shown.name || shown.alias || "Cuenta CoDi";
-
-    pill.textContent = `🏦 ${holder} (${tail}) · ${status}`;
-    pill.className = status === "ACTIVE" ? "pill pill-ok" : "pill pill-warn";
+    const list = Array.isArray(data.accounts) ? data.accounts : [];
+    if (!list.length) {
+      detail.textContent = "Sin datos de cuenta bancaria.";
+      return;
+    }
 
     detail.innerHTML = list
       .map((acc) => {
         const st = String(acc.codiStatus || acc.status || "-").toUpperCase();
         const c = String(acc.clabe || "");
         const last4 = c ? `****${c.slice(-4)}` : "";
-        const nm = acc.accountHolderName || acc.name || acc.alias || "Cuenta";
-        const cls = st === "ACTIVE" ? "text-success" : "text-danger";
+        const nm = acc.accountHolderName || acc.name || acc.alias || "Cuenta CoDi";
+        const cls = st === "ACTIVE" ? "text-emerald" : "text-danger";
         return `<div>• <strong>${escapeHtml(nm)}</strong> (${escapeHtml(last4)}) — <strong class="${cls}">${escapeHtml(st)}</strong></div>`;
       })
       .join("");
   } catch {
-    pill.textContent = "🏦 Cuenta Pey: offline";
-    pill.className = "pill pill-err";
     detail.textContent = "No se pudo consultar la cuenta bancaria en Pey.";
   }
 }
@@ -318,7 +302,7 @@ function renderCart() {
   const mobileTotal = document.getElementById("mobile-cart-total");
 
   if (!state.cart.length) {
-    list.innerHTML = '<p class="muted small">Selecciona productos o un monto para cobrar.</p>';
+    list.innerHTML = '<p class="subcopy small">Toca productos a la izquierda para cobrar.</p>';
     totalEl.textContent = "$0.00 MXN";
     if (arTotalEl) arTotalEl.textContent = "$0.00 MXN";
     if (mobileBar) mobileBar.classList.add("hidden");
@@ -335,13 +319,13 @@ function renderCart() {
     row.innerHTML = `
       <div>
         <div><strong>${escapeHtml(item.name)}</strong></div>
-        <div class="small muted">${fmtMXN(sub)}</div>
+        <div class="small subcopy">${fmtMXN(sub)}</div>
       </div>
       <div class="cart-qty-controls">
-        <button class="btn btn-sm btn-secondary" data-dec="${idx}" type="button">-</button>
+        <button class="chip-btn" data-dec="${idx}" type="button">-</button>
         <span><strong>${item.qty}</strong></span>
-        <button class="btn btn-sm btn-secondary" data-inc="${idx}" type="button">+</button>
-        <button class="btn btn-sm btn-ghost" data-rm="${idx}" type="button">✕</button>
+        <button class="chip-btn" data-inc="${idx}" type="button">+</button>
+        <button class="chip-btn" data-rm="${idx}" type="button">✕</button>
       </div>
     `;
     row.querySelector("[data-dec]").addEventListener("click", () => {
@@ -496,7 +480,7 @@ function showActiveOrder(order, errorMsg) {
   conceptEl.textContent = order.concept || "";
   badgeEl.textContent = order.status || "PENDING";
   badgeEl.className =
-    order.status === "PAID" ? "pill pill-ok" : order.status === "ERROR" ? "pill pill-err" : "pill pill-warn";
+    order.status === "PAID" ? "status-dot pill-ok" : order.status === "ERROR" ? "status-dot pill-err" : "status-dot pill-warn";
 
   if (order.status === "PAID") {
     if (state.qrTimerId) clearInterval(state.qrTimerId);
@@ -545,7 +529,7 @@ document.getElementById("form-scan-menu").addEventListener("submit", async (e) =
   if (data.warning) {
     feedback.textContent = data.warning;
   } else {
-    feedback.textContent = `Se agregaron ${data.saved_items?.length || 0} productos desde la carta (${data.provider}).`;
+    feedback.textContent = `Se agregaron ${data.saved_items?.length || 0} productos (${data.provider}).`;
     await loadProducts();
   }
 });
@@ -598,7 +582,7 @@ async function loadCorte() {
   modeBox.innerHTML = "";
   Object.entries(corte.by_mode || {}).forEach(([m, info]) => {
     const tag = document.createElement("div");
-    tag.className = "kpi-card glass";
+    tag.className = "kpi-card";
     tag.innerHTML = `<span>${m.toUpperCase()} (${info.orders})</span><strong>${fmtMXN(info.total)}</strong>`;
     modeBox.appendChild(tag);
   });
@@ -633,12 +617,12 @@ function connectWS() {
   const badge = document.getElementById("ws-status");
 
   ws.onopen = () => {
-    badge.textContent = "WS conectado";
-    badge.className = "pill pill-ok";
+    badge.textContent = "En vivo";
+    badge.className = "status-dot pill-ok";
   };
   ws.onclose = () => {
-    badge.textContent = "WS reconectando...";
-    badge.className = "pill pill-warn";
+    badge.textContent = "Reconectando...";
+    badge.className = "status-dot pill-warn";
     setTimeout(connectWS, 2500);
   };
   ws.onmessage = (evt) => {
