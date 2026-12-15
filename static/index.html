@@ -2,14 +2,19 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
   <title>VozCoDi MX — Cobros CoDi con Voz y AR para Negocios</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <div class="aurora-bg" aria-hidden="true"></div>
+
   <header class="topbar">
     <div class="brand">
       <div class="logo-dot">CoDi</div>
@@ -20,13 +25,23 @@
     </div>
 
     <div class="topbar-actions">
-      <span id="env-status" class="pill pill-warn">Revisando .env...</span>
-      <span id="ws-status" class="pill pill-muted">WS desconectado</span>
-      <button id="btn-enable-voice" class="btn btn-accent" type="button">🔊 Activar Bocina / Voz</button>
+      <span id="env-status" class="pill pill-warn">Revisando...</span>
+      <span id="account-pill" class="pill pill-muted" title="Cuenta bancaria conectada en Pey">🏦 Cuenta Pey: ...</span>
+      <span id="ws-status" class="pill pill-muted">WS...</span>
+
+      <div class="voice-controls">
+        <select id="voice-select" class="voice-select" aria-label="Voz de confirmación">
+          <option value="dalia">Voz: Dalia (MX)</option>
+          <option value="jorge">Voz: Jorge (MX)</option>
+        </select>
+        <button id="btn-toggle-voice" class="btn btn-accent" type="button" aria-pressed="false">
+          🔇 Bocina Silenciada (Activar)
+        </button>
+      </div>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist">
+  <nav class="tabs" role="tablist" aria-label="Giros y herramientas">
     <button class="tab active" data-tab="comida" type="button">🌮 Puesto de Comida (AR)</button>
     <button class="tab" data-tab="gasolinera" type="button">⛽ Gasolinera (Bocina)</button>
     <button class="tab" data-tab="combi" type="button">🚐 Combi / Ruta</button>
@@ -51,9 +66,13 @@
         <!-- MODO AR EXCLUSIVO PARA PUESTOS DE COMIDA (solo precio + descripción + botones CoDi) -->
         <div id="ar-container" class="ar-stage hidden">
           <video id="ar-video" autoplay playsinline muted></video>
+          <div class="ar-corner tl"></div>
+          <div class="ar-corner tr"></div>
+          <div class="ar-corner bl"></div>
+          <div class="ar-corner br"></div>
           <div class="ar-overlay">
             <div class="ar-hud-top">
-              <span class="ar-badge">VISTA AR · PUESTO DE COMIDA</span>
+              <span class="ar-badge">● VISTA AR · PUESTO DE COMIDA</span>
               <button id="btn-close-ar" class="btn btn-sm btn-danger" type="button">Cerrar AR</button>
             </div>
             <p class="ar-hint">Precios con descripción sobre cámara en vivo. Selecciona o cobra directo con CoDi:</p>
@@ -72,15 +91,15 @@
         </div>
 
         <div class="grid-two-sub">
-          <div class="subcard">
+          <div class="subcard glass">
             <h3>1. Menú rápido (toca para sumar)</h3>
             <div id="comida-products" class="products-grid"></div>
           </div>
 
-          <div class="subcard">
+          <div class="subcard glass">
             <h3>2. Escáner de Carta (IA) o Alta Manual</h3>
             <form id="form-scan-menu" class="stack-form">
-              <label class="field-label">Foto de carta / cartulina (usa Gemini si configuraste GEMINI_API_KEY):</label>
+              <label class="field-label">Foto de carta / cartulina (Cascada IA: Gemini · Cerebras · NVIDIA):</label>
               <input id="scan-file" type="file" accept="image/*" />
               <button class="btn btn-primary" type="submit">✨ Escanear carta con IA</button>
               <p id="scan-feedback" class="muted small"></p>
@@ -106,7 +125,7 @@
         <h2>Gasolinera — Despacho Seguro con Bocina</h2>
         <p class="muted">La caja opera en zona segura conectada a la bocina de la isla. Cuando entra el webhook de Pey, la bocina canta qué bomba ya quedó pagada.</p>
 
-        <div class="subcard">
+        <div class="subcard glass mt-1">
           <h3>1. Selecciona la Bomba</h3>
           <div id="pump-selector" class="pill-selector">
             <button type="button" class="select-pill active" data-pump="Bomba 1">⛽ Bomba 1</button>
@@ -122,7 +141,7 @@
 
           <div class="row-gap mt-1">
             <input id="gas-custom-amount" type="number" step="0.01" min="0.01" placeholder="Monto libre ej. 742.50" />
-            <button id="btn-gas-add-custom" class="btn btn-secondary" type="button">Asignar monto a bomba</button>
+            <button id="btn-gas-add-custom" class="btn btn-secondary" type="button">Asignar monto</button>
           </div>
         </div>
       </div>
@@ -132,7 +151,7 @@
         <h2>Combi / Transporte Público — Tarifa Sellada por Tramo</h2>
         <p class="muted">El monto va bloqueado dentro del QR dinámico: el pasajero no puede pagar menos del tramo seleccionado y cada boleto lleva su folio único.</p>
 
-        <div class="subcard">
+        <div class="subcard glass mt-1">
           <label class="field-label" for="combi-dest">Destino / Parada de referencia:</label>
           <input id="combi-dest" type="text" value="Metro Pantitlán" placeholder="Ej. Metro Pantitlán / Centro" />
 
@@ -146,7 +165,7 @@
         <h2>Guía para Dueños + Beneficios de CoDi y Pey</h2>
 
         <div class="grid-two-sub">
-          <div class="subcard">
+          <div class="subcard glass">
             <h3>🏦 ¿No tienes cuenta bancaria aún? Pasos en 5 minutos</h3>
             <ol class="guide-list">
               <li><strong>Por qué la necesitas:</strong> CoDi deposita directo a tu banco (nosotros nunca retenemos dinero ajeno).</li>
@@ -157,7 +176,7 @@
             </ol>
           </div>
 
-          <div class="subcard">
+          <div class="subcard glass">
             <h3>💰 Calculadora de Ahorro (CoDi + Pey vs Terminal)</h3>
             <p class="muted small">Compara cuánto dinero te quitan las comisiones tradicionales (~3.5% + IVA) frente a 0% con CoDi.</p>
             <label class="field-label" for="calc-daily">¿Cuánto vendes al día en pesos (MXN)?</label>
@@ -192,18 +211,18 @@
         </div>
 
         <div class="kpi-grid">
-          <div class="kpi-card"><span>Total cobrado hoy</span><strong id="kpi-total">$0.00</strong></div>
-          <div class="kpi-card"><span>Cobros confirmados</span><strong id="kpi-paid">0</strong></div>
-          <div class="kpi-card"><span>Ahorro vs terminal</span><strong id="kpi-saved" class="text-success">$0.00</strong></div>
-          <div class="kpi-card"><span>Más vendido</span><strong id="kpi-top">-</strong></div>
+          <div class="kpi-card glass"><span>Total cobrado hoy</span><strong id="kpi-total">$0.00</strong></div>
+          <div class="kpi-card glass"><span>Cobros confirmados</span><strong id="kpi-paid">0</strong></div>
+          <div class="kpi-card glass"><span>Ahorro vs terminal</span><strong id="kpi-saved" class="text-success">$0.00</strong></div>
+          <div class="kpi-card glass"><span>Más vendido</span><strong id="kpi-top">-</strong></div>
         </div>
 
-        <div class="subcard mt-1">
+        <div class="subcard glass mt-1">
           <h3>Desglose por giro</h3>
           <div id="corte-by-mode" class="mode-breakdown"></div>
         </div>
 
-        <div class="subcard mt-1">
+        <div class="subcard glass mt-1">
           <h3>Historial de órdenes recientes</h3>
           <div class="table-wrap">
             <table>
@@ -224,12 +243,23 @@
       </div>
     </section>
 
-    <!-- PANEL DERECHO: CARRITO + COBRO CODI EN VIVO -->
-    <aside class="checkout-panel">
-      <div class="subcard">
+    <!-- PANEL DERECHO: CUENTA CONECTADA + CARRITO + COBRO CODI EN VIVO -->
+    <aside id="checkout-panel" class="checkout-panel">
+      <div class="subcard glass account-card">
+        <div class="card-header-row">
+          <span class="field-label">Cuenta receptora Pey</span>
+          <button id="btn-refresh-account" class="btn btn-sm btn-ghost" type="button">↻ Revisar</button>
+        </div>
+        <div id="account-detail" class="account-detail">Consultando cuenta conectada en Pey...</div>
+      </div>
+
+      <div class="subcard glass mt-1">
         <div class="card-header-row">
           <h3>Cuenta Actual</h3>
-          <button id="btn-clear-cart" class="btn btn-sm btn-ghost" type="button">Limpiar</button>
+          <div class="btn-group">
+            <button id="btn-quick-penny" class="btn btn-sm btn-secondary" type="button" title="Cargar $0.01 de prueba rápida">⚡ $0.01</button>
+            <button id="btn-clear-cart" class="btn btn-sm btn-ghost" type="button">Limpiar</button>
+          </div>
         </div>
 
         <div id="cart-items" class="cart-list">
@@ -251,12 +281,13 @@
         </div>
       </div>
 
-      <div id="active-order-card" class="subcard mt-1 hidden">
+      <div id="active-order-card" class="subcard glass mt-1 hidden">
         <div class="card-header-row">
           <h3 id="active-folio">Orden #---</h3>
           <span id="active-badge" class="pill pill-warn">PENDING</span>
         </div>
         <p id="active-concept" class="muted small"></p>
+        <p id="active-timer" class="timer-pill hidden"></p>
         <div id="active-qr-wrap" class="qr-box hidden">
           <img id="active-qr-img" alt="Código QR CoDi" />
           <p class="qr-help">Cliente: abre la app de tu banco → <strong>CoDi → Pagar</strong> y escanea este QR.</p>
@@ -267,12 +298,21 @@
         <p id="active-error" class="error-box hidden"></p>
       </div>
 
-      <div class="subcard mt-1">
+      <div class="subcard glass mt-1">
         <h3>Último aviso de voz / bocina</h3>
-        <p id="last-voice-box" class="voice-log">Presiona "Activar Bocina / Voz" arriba para escuchar confirmaciones en tiempo real.</p>
+        <p id="last-voice-box" class="voice-log">Toca "Bocina Silenciada (Activar)" arriba para escuchar confirmaciones en tiempo real.</p>
       </div>
     </aside>
   </main>
+
+  <!-- Barra rápida inferior visible solo en celular cuando hay saldo en carrito -->
+  <div id="mobile-cart-bar" class="mobile-cart-bar hidden">
+    <div>
+      <span class="small muted">Por cobrar</span>
+      <strong id="mobile-cart-total">$0.00 MXN</strong>
+    </div>
+    <button id="btn-go-checkout" class="btn btn-primary" type="button">Ir a Cobrar ↓</button>
+  </div>
 
   <script src="/static/app.js"></script>
 </body>

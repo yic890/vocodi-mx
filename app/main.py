@@ -1,12 +1,15 @@
 """Servidor principal FastAPI para VozCoDi MX (PyMEs Comida, Gasolineras y Combis)."""
 
 from contextlib import asynccontextmanager
+import asyncio
+from collections import OrderedDict
 import csv
 from io import StringIO
 import json
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+import edge_tts
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -166,6 +169,52 @@ async def health_check() -> dict[str, Any]:
         "pey_bank_account_id_configured": bool(settings.pey_bank_account_id),
         "ai_providers": ai_providers,
     }
+
+
+ALLOWED_TTS_VOICES = {
+    "dalia": "es-MX-DaliaNeural",
+    "jorge": "es-MX-JorgeNeural",
+}
+_TTS_CACHE: OrderedDict[tuple[str, str], bytes] = OrderedDict()
+
+
+@app.get("/api/tts")
+async def synthesize_voice(
+    text: str = Query(..., min_length=1, max_length=320),
+    voice: str = Query("dalia"),
+) -> Response:
+    """Genera audio MP3 neuronal en español de México usando edge-tts (con caché en memoria)."""
+    voice_id = ALLOWED_TTS_VOICES.get(voice.lower(), "es-MX-DaliaNeural")
+    clean_text = text.strip()
+    cache_key = (voice_id, clean_text)
+
+    if cache_key in _TTS_CACHE:
+        _TTS_CACHE.move_to_end(cache_key)
+        return Response(content=_TTS_CACHE[cache_key], media_type="audio/mpeg")
+
+    try:
+        communicate = edge_tts.Communicate(clean_text, voice_id)
+        chunks: list[bytes] = []
+
+        async def _collect() -> bytes:
+            async for item in communicate.stream():
+                if item.get("type") == "audio":
+                    chunks.append(item["data"])
+            return b"".join(chunks)
+
+        audio_bytes = await asyncio.wait_for(_collect(), timeout=4.5)
+        if not audio_bytes:
+            raise HTTPException(status_code=503, detail="TTS sin audio generado")
+
+        _TTS_CACHE[cache_key] = audio_bytes
+        if len(_TTS_CACHE) > 60:
+            _TTS_CACHE.popitem(last=False)
+
+        return Response(content=audio_bytes, media_type="audio/mpeg")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"TTS neuronal no disponible: {exc}")
 
 
 @app.get("/api/pey/accounts")

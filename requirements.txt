@@ -5,4 +5,5 @@ standardwebhooks==1.0.0
 qrcode[pil]==8.0
 python-dotenv==1.0.1
 python-multipart==0.0.20
+edge-tts==7.4.2
 pytest==8.3.4

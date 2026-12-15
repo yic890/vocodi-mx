@@ -4,36 +4,132 @@ const state = {
   products: [],
   cart: [],
   voiceEnabled: false,
+  selectedVoice: "dalia",
   activeOrder: null,
   arStream: null,
   lastSpokenSummary: "",
+  currentAudio: null,
+  audioCtx: null,
+  qrTimerId: null,
 };
 
 const fmtMXN = (n) =>
   `$${Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-function speak(text) {
-  const box = document.getElementById("last-voice-box");
-  if (box) box.textContent = `🔊 "${text}"`;
-  if (!state.voiceEnabled || !("speechSynthesis" in window)) return;
+function playChime() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    if (!state.audioCtx) state.audioCtx = new AudioContextClass();
+    if (state.audioCtx.state === "suspended") state.audioCtx.resume();
+    const now = state.audioCtx.currentTime;
+    const notes = [880, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = state.audioCtx.createOscillator();
+      const gain = state.audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.28);
+      osc.connect(gain);
+      gain.connect(state.audioCtx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.3);
+    });
+  } catch {
+    // Silencioso si el navegador bloquea AudioContext
+  }
+}
+
+function stopCurrentVoice() {
+  if (state.currentAudio) {
+    state.currentAudio.pause();
+    state.currentAudio = null;
+  }
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+function speakBrowserFallback(text) {
+  if (!("speechSynthesis" in window)) return;
   try {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "es-MX";
-    utter.rate = 1.0;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const preferred =
+      voices.find((v) => /es[-_]mx/i.test(v.lang) && /natural|dalia|jorge|google/i.test(v.name)) ||
+      voices.find((v) => /es/i.test(v.lang) && /natural|google/i.test(v.name)) ||
+      voices.find((v) => /es[-_]mx/i.test(v.lang)) ||
+      voices.find((v) => /es/i.test(v.lang));
+    if (preferred) utter.voice = preferred;
+    utter.rate = 1.02;
     window.speechSynthesis.speak(utter);
   } catch (err) {
-    console.warn("Speech error:", err);
+    console.warn("Speech fallback error:", err);
   }
 }
 
-document.getElementById("btn-enable-voice").addEventListener("click", () => {
-  state.voiceEnabled = true;
-  const btn = document.getElementById("btn-enable-voice");
-  btn.textContent = "🔊 Bocina Activa";
-  btn.classList.remove("btn-accent");
-  btn.classList.add("btn-success");
-  speak("Bocina y confirmaciones por voz activadas para el turno.");
+async function speak(text) {
+  const box = document.getElementById("last-voice-box");
+  if (box) box.textContent = `🔊 "${text}"`;
+  if (!state.voiceEnabled) return;
+
+  stopCurrentVoice();
+  playChime();
+
+  try {
+    const url = `/api/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(state.selectedVoice)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("TTS backend no disponible");
+    const blob = await res.blob();
+    const audioUrl = URL.createObjectURL(blob);
+    const audio = new Audio(audioUrl);
+    state.currentAudio = audio;
+    audio.onended = () => URL.revokeObjectURL(audioUrl);
+    await new Promise((resolve) => setTimeout(resolve, 230));
+    await audio.play();
+  } catch {
+    speakBrowserFallback(text);
+  }
+}
+
+const voiceBtn = document.getElementById("btn-toggle-voice");
+const voiceSelect = document.getElementById("voice-select");
+
+voiceSelect.addEventListener("change", () => {
+  state.selectedVoice = voiceSelect.value;
+  if (state.voiceEnabled) {
+    speak(`Voz cambiada a ${state.selectedVoice === "jorge" ? "Jorge" : "Dalia"}.`);
+  }
+});
+
+function updateVoiceButtonUI() {
+  if (state.voiceEnabled) {
+    voiceBtn.textContent = "🔊 Bocina Activa (Silenciar)";
+    voiceBtn.classList.remove("btn-accent");
+    voiceBtn.classList.add("btn-success");
+    voiceBtn.setAttribute("aria-pressed", "true");
+  } else {
+    voiceBtn.textContent = "🔇 Bocina Silenciada (Activar)";
+    voiceBtn.classList.remove("btn-success");
+    voiceBtn.classList.add("btn-accent");
+    voiceBtn.setAttribute("aria-pressed", "false");
+  }
+}
+
+voiceBtn.addEventListener("click", () => {
+  state.voiceEnabled = !state.voiceEnabled;
+  updateVoiceButtonUI();
+  if (state.voiceEnabled) {
+    speak("Bocina y confirmaciones por voz activadas para el turno.");
+  } else {
+    stopCurrentVoice();
+    const box = document.getElementById("last-voice-box");
+    if (box) box.textContent = "🔇 Bocina silenciada manualmente.";
+  }
 });
 
 // Navegación por pestañas
@@ -86,6 +182,65 @@ async function loadHealth() {
   }
 }
 
+async function loadPeyAccounts() {
+  const pill = document.getElementById("account-pill");
+  const detail = document.getElementById("account-detail");
+  try {
+    const res = await fetch("/api/pey/accounts");
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = data?.detail?.message || "Sin acceso a cuentas Pey";
+      pill.textContent = "🏦 Cuenta Pey: revisar";
+      pill.className = "pill pill-warn";
+      detail.innerHTML = `<span class="text-danger">${escapeHtml(msg)}</span>`;
+      return;
+    }
+
+    const raw = data.accounts;
+    const list = Array.isArray(raw)
+      ? raw
+      : Array.isArray(raw?.bankAccounts)
+      ? raw.bankAccounts
+      : Array.isArray(raw?.data)
+      ? raw.data
+      : [];
+
+    if (!list.length) {
+      pill.textContent = "🏦 Sin cuenta CLABE";
+      pill.className = "pill pill-warn";
+      detail.textContent = "No hay cuentas conectadas todavía en portal.pey.mx -> Finanzas.";
+      return;
+    }
+
+    const activeAcc = list.find((a) => String(a.codiStatus || a.status || "").toUpperCase() === "ACTIVE");
+    const shown = activeAcc || list[0];
+    const status = String(shown.codiStatus || shown.status || "DESCONOCIDO").toUpperCase();
+    const clabe = String(shown.clabe || "");
+    const tail = clabe ? `****${clabe.slice(-4)}` : "";
+    const holder = shown.accountHolderName || shown.name || shown.alias || "Cuenta CoDi";
+
+    pill.textContent = `🏦 ${holder} (${tail}) · ${status}`;
+    pill.className = status === "ACTIVE" ? "pill pill-ok" : "pill pill-warn";
+
+    detail.innerHTML = list
+      .map((acc) => {
+        const st = String(acc.codiStatus || acc.status || "-").toUpperCase();
+        const c = String(acc.clabe || "");
+        const last4 = c ? `****${c.slice(-4)}` : "";
+        const nm = acc.accountHolderName || acc.name || acc.alias || "Cuenta";
+        const cls = st === "ACTIVE" ? "text-success" : "text-danger";
+        return `<div>• <strong>${escapeHtml(nm)}</strong> (${escapeHtml(last4)}) — <strong class="${cls}">${escapeHtml(st)}</strong></div>`;
+      })
+      .join("");
+  } catch {
+    pill.textContent = "🏦 Cuenta Pey: offline";
+    pill.className = "pill pill-err";
+    detail.textContent = "No se pudo consultar la cuenta bancaria en Pey.";
+  }
+}
+
+document.getElementById("btn-refresh-account").addEventListener("click", loadPeyAccounts);
+
 async function loadProducts() {
   const res = await fetch("/api/products");
   const data = await res.json();
@@ -109,9 +264,11 @@ function renderProducts() {
     btn.type = "button";
     btn.className = "product-btn";
     btn.innerHTML = `
-      <div class="p-badge">${escapeHtml(p.badge || p.mode)}</div>
-      <div class="p-name">${escapeHtml(p.name)}</div>
-      <div class="p-desc">${escapeHtml(p.description || "")}</div>
+      <div>
+        <div class="p-badge">${escapeHtml(p.badge || p.mode)}</div>
+        <div class="p-name">${escapeHtml(p.name)}</div>
+        <div class="p-desc">${escapeHtml(p.description || "")}</div>
+      </div>
       <div class="p-price">${fmtMXN(p.price)}</div>
     `;
     btn.addEventListener("click", () => addToCart(p));
@@ -157,11 +314,14 @@ function renderCart() {
   const list = document.getElementById("cart-items");
   const totalEl = document.getElementById("cart-total");
   const arTotalEl = document.getElementById("ar-total-amount");
+  const mobileBar = document.getElementById("mobile-cart-bar");
+  const mobileTotal = document.getElementById("mobile-cart-total");
 
   if (!state.cart.length) {
     list.innerHTML = '<p class="muted small">Selecciona productos o un monto para cobrar.</p>';
     totalEl.textContent = "$0.00 MXN";
     if (arTotalEl) arTotalEl.textContent = "$0.00 MXN";
+    if (mobileBar) mobileBar.classList.add("hidden");
     return;
   }
 
@@ -173,9 +333,26 @@ function renderCart() {
     const row = document.createElement("div");
     row.className = "cart-row";
     row.innerHTML = `
-      <span>${item.qty}x ${escapeHtml(item.name)}</span>
-      <span><strong>${fmtMXN(sub)}</strong> <button class="btn btn-sm btn-ghost" data-rm="${idx}" type="button">✕</button></span>
+      <div>
+        <div><strong>${escapeHtml(item.name)}</strong></div>
+        <div class="small muted">${fmtMXN(sub)}</div>
+      </div>
+      <div class="cart-qty-controls">
+        <button class="btn btn-sm btn-secondary" data-dec="${idx}" type="button">-</button>
+        <span><strong>${item.qty}</strong></span>
+        <button class="btn btn-sm btn-secondary" data-inc="${idx}" type="button">+</button>
+        <button class="btn btn-sm btn-ghost" data-rm="${idx}" type="button">✕</button>
+      </div>
     `;
+    row.querySelector("[data-dec]").addEventListener("click", () => {
+      if (item.qty > 1) item.qty -= 1;
+      else state.cart.splice(idx, 1);
+      renderCart();
+    });
+    row.querySelector("[data-inc]").addEventListener("click", () => {
+      item.qty += 1;
+      renderCart();
+    });
     row.querySelector("[data-rm]").addEventListener("click", () => {
       state.cart.splice(idx, 1);
       renderCart();
@@ -186,7 +363,19 @@ function renderCart() {
   const formatted = `${fmtMXN(total)} MXN`;
   totalEl.textContent = formatted;
   if (arTotalEl) arTotalEl.textContent = formatted;
+  if (mobileTotal) mobileTotal.textContent = formatted;
+  if (mobileBar) mobileBar.classList.remove("hidden");
 }
+
+document.getElementById("btn-go-checkout").addEventListener("click", () => {
+  document.getElementById("checkout-panel").scrollIntoView({ behavior: "smooth" });
+});
+
+document.getElementById("btn-quick-penny").addEventListener("click", () => {
+  const label = state.mode === "gasolinera" ? `Prueba ${state.pump} $0.01` : "Prueba Real $0.01";
+  state.cart = [{ product_id: null, name: label, price: 0.01, qty: 1 }];
+  renderCart();
+});
 
 document.getElementById("btn-clear-cart").addEventListener("click", () => {
   state.cart = [];
@@ -230,6 +419,23 @@ function stopAR() {
 document.getElementById("btn-toggle-ar").addEventListener("click", startAR);
 document.getElementById("btn-close-ar").addEventListener("click", stopAR);
 
+function startQrCountdown(seconds) {
+  if (state.qrTimerId) clearInterval(state.qrTimerId);
+  const timerEl = document.getElementById("active-timer");
+  let remaining = seconds;
+  timerEl.classList.remove("hidden");
+
+  const renderTick = () => {
+    const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const ss = String(remaining % 60).padStart(2, "0");
+    timerEl.textContent = remaining > 0 ? `⏳ QR vigente: ${mm}:${ss}` : "QR expirado";
+    if (remaining <= 0) clearInterval(state.qrTimerId);
+    remaining -= 1;
+  };
+  renderTick();
+  state.qrTimerId = setInterval(renderTick, 1000);
+}
+
 // Crear orden / cobrar con Pey
 async function submitOrder(method) {
   if (!state.cart.length) {
@@ -265,6 +471,9 @@ async function submitOrder(method) {
       return;
     }
     showActiveOrder(data.order, "");
+    if (window.innerWidth <= 820) {
+      document.getElementById("active-order-card").scrollIntoView({ behavior: "smooth" });
+    }
   } catch (err) {
     alert("Error de red al conectar con el servidor: " + err.message);
   }
@@ -276,6 +485,7 @@ function showActiveOrder(order, errorMsg) {
   const folioEl = document.getElementById("active-folio");
   const badgeEl = document.getElementById("active-badge");
   const conceptEl = document.getElementById("active-concept");
+  const timerEl = document.getElementById("active-timer");
   const qrWrap = document.getElementById("active-qr-wrap");
   const qrImg = document.getElementById("active-qr-img");
   const paidBanner = document.getElementById("active-paid-banner");
@@ -289,6 +499,8 @@ function showActiveOrder(order, errorMsg) {
     order.status === "PAID" ? "pill pill-ok" : order.status === "ERROR" ? "pill pill-err" : "pill pill-warn";
 
   if (order.status === "PAID") {
+    if (state.qrTimerId) clearInterval(state.qrTimerId);
+    timerEl.classList.add("hidden");
     paidBanner.classList.remove("hidden");
     qrWrap.classList.add("hidden");
   } else {
@@ -296,7 +508,9 @@ function showActiveOrder(order, errorMsg) {
     if (order.qr_image) {
       qrImg.src = order.qr_image;
       qrWrap.classList.remove("hidden");
+      startQrCountdown(600);
     } else {
+      timerEl.classList.add("hidden");
       qrWrap.classList.add("hidden");
     }
   }
@@ -324,7 +538,7 @@ document.getElementById("form-scan-menu").addEventListener("submit", async (e) =
   const fd = new FormData();
   fd.append("file", fileInput.files[0]);
   fd.append("save_to_catalog", "true");
-  feedback.textContent = "Analizando carta...";
+  feedback.textContent = "Analizando carta con cascada IA...";
 
   const res = await fetch("/api/menu/scan", { method: "POST", body: fd });
   const data = await res.json();
@@ -361,7 +575,7 @@ document.getElementById("form-add-product").addEventListener("submit", async (e)
 const calcInput = document.getElementById("calc-daily");
 function updateCalc() {
   const daily = parseFloat(calcInput.value || 0);
-  const feeRate = 0.0406; // ~3.5% + IVA
+  const feeRate = 0.0406;
   document.getElementById("calc-loss-month").textContent = `${fmtMXN(daily * 30 * feeRate)} MXN`;
   document.getElementById("calc-loss-year").textContent = `${fmtMXN(daily * 365 * feeRate)} MXN`;
 }
@@ -384,7 +598,7 @@ async function loadCorte() {
   modeBox.innerHTML = "";
   Object.entries(corte.by_mode || {}).forEach(([m, info]) => {
     const tag = document.createElement("div");
-    tag.className = "kpi-card";
+    tag.className = "kpi-card glass";
     tag.innerHTML = `<span>${m.toUpperCase()} (${info.orders})</span><strong>${fmtMXN(info.total)}</strong>`;
     modeBox.appendChild(tag);
   });
@@ -407,6 +621,7 @@ async function loadCorte() {
 
 document.getElementById("btn-speak-corte").addEventListener("click", async () => {
   state.voiceEnabled = true;
+  updateVoiceButtonUI();
   await loadCorte();
   if (state.lastSpokenSummary) speak(state.lastSpokenSummary);
 });
@@ -452,6 +667,7 @@ function escapeHtml(str) {
 }
 
 loadHealth();
+loadPeyAccounts();
 loadProducts();
 connectWS();
 

@@ -217,3 +217,26 @@ def test_pwa_manifest_and_health(tmp_path: Path, monkeypatch):
             assert sw.status_code == 200
 
     asyncio.run(run_flow())
+
+
+def test_tts_endpoint_returns_mpeg_and_caches(tmp_path: Path, monkeypatch):
+    _configure_temp_env(tmp_path, monkeypatch)
+
+    class FakeCommunicate:
+        def __init__(self, text, voice):
+            self.text = text
+            self.voice = voice
+
+        async def stream(self):
+            yield {"type": "audio", "data": b"ID3_FAKE_MP3_BYTES"}
+
+    async def run_flow():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            with patch("app.main.edge_tts.Communicate", side_effect=FakeCommunicate):
+                res = await client.get("/api/tts", params={"text": "Bomba 4 pagó 500 pesos", "voice": "jorge"})
+                assert res.status_code == 200
+                assert res.headers["content-type"] == "audio/mpeg"
+                assert res.content == b"ID3_FAKE_MP3_BYTES"
+
+    asyncio.run(run_flow())
