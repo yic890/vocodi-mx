@@ -180,7 +180,11 @@ function activateTab(target) {
   const pane = document.getElementById(`tab-${target}`);
   if (pane) pane.classList.add("active");
 
-  if (["comida", "gasolinera", "combi"].includes(target)) {
+  const isSaleTab = ["comida", "gasolinera", "combi"].includes(target);
+  document.body.classList.toggle("hide-checkout-mobile", !isSaleTab);
+  closeMobileCheckout();
+
+  if (isSaleTab) {
     if (state.mode !== target) {
       state.mode = target;
       state.cart = [];
@@ -190,6 +194,16 @@ function activateTab(target) {
   }
   if (target === "corte") loadCorte();
 }
+
+function openMobileCheckout() {
+  document.getElementById("checkout-panel").classList.add("mobile-open");
+}
+
+function closeMobileCheckout() {
+  document.getElementById("checkout-panel").classList.remove("mobile-open");
+}
+
+document.getElementById("btn-close-mobile-checkout").addEventListener("click", closeMobileCheckout);
 
 document.querySelectorAll(".tab, .m-tab").forEach((btn) => {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab));
@@ -356,10 +370,10 @@ function renderCart() {
   const mobileTotal = document.getElementById("mobile-cart-total");
 
   if (!state.cart.length) {
-    list.innerHTML = '<p class="subcopy small">Toca productos a la izquierda para cobrar.</p>';
+    list.innerHTML = '<p class="subcopy small">Toca productos para cobrar.</p>';
     totalEl.textContent = "$0.00 MXN";
     if (arTotalEl) arTotalEl.textContent = "$0.00 MXN";
-    if (mobileBar) mobileBar.classList.add("hidden");
+    if (mobileTotal) mobileTotal.textContent = "$0.00 MXN";
     return;
   }
 
@@ -406,7 +420,11 @@ function renderCart() {
 }
 
 document.getElementById("btn-go-checkout").addEventListener("click", () => {
-  document.getElementById("checkout-panel").scrollIntoView({ behavior: "smooth" });
+  if (window.innerWidth <= 820) {
+    openMobileCheckout();
+  } else {
+    document.getElementById("checkout-panel").scrollIntoView({ behavior: "smooth" });
+  }
 });
 
 document.getElementById("btn-quick-penny").addEventListener("click", () => {
@@ -544,7 +562,7 @@ function formatReceiptText(order) {
     .map((i) => `- ${i.qty}x ${i.name} (${fmtMXN(i.price * i.qty)})`)
     .join("\n");
   const lines = [
-    `*NOTA DE PAGO · VozCoDi MX (CoDi 0% comisión)*`,
+    `*NOTA DE PAGO · Yeiya Pay (CoDi 0% comisión)*`,
     `Folio: ${order.folio}`,
     `Estado: ${order.status === "PAID" ? "PAGADO ✅" : order.status}`,
     order.customer_name ? `Cliente: ${order.customer_name}` : null,
@@ -615,7 +633,7 @@ async function submitOrder(method) {
     showActiveOrder(data.order, "");
     loadPendingOrders();
     if (window.innerWidth <= 820) {
-      document.getElementById("active-order-card").scrollIntoView({ behavior: "smooth" });
+      openMobileCheckout();
     }
   } catch (err) {
     alert("Error de red al conectar con el servidor: " + err.message);

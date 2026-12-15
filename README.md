@@ -1,4 +1,4 @@
-# VozCoDi MX
+# Yeiya Pay
 
 **PWA + Motor unificado** de cobros digitales con **CoDi® + API de Pey** para tres sectores en México:
 1. **Puestos de Comida / PyMEs:** Escáner de carta con cascada IA (`Gemini -> Cerebras -> NVIDIA`) + **Vista AR** (solo tarjetas de precio con descripción + botones CoDi) + caja rápida por folios únicos.

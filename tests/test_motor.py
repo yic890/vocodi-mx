@@ -214,7 +214,7 @@ def test_pwa_manifest_and_health(tmp_path: Path, monkeypatch):
 
             manifest = await client.get("/manifest.json")
             assert manifest.status_code == 200
-            assert manifest.json()["short_name"] == "VozCoDi MX"
+            assert manifest.json()["short_name"] == "Yeiya Pay"
 
             sw = await client.get("/service-worker.js")
             assert sw.status_code == 200

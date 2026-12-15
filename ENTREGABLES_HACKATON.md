@@ -6,12 +6,12 @@
 
 ## 1. Nombre y Descripción del Proyecto (Máximo 500 palabras — ~310 palabras)
 
-**Nombre del proyecto:** VozCoDi MX
+**Nombre del proyecto:** Yeiya Pay
 
 **Descripción:**
 En México, millones de micro-negocios informales (como puestos de quesadillas o taquerías), unidades de transporte público (combis) y estaciones de servicio enfrentan las mismas barreras para cobrar digitalmente: no cuentan con terminales bancarias, pierden entre 3.5% y 4% en comisiones de tarjeta, sufren fraudes con capturas de pantalla falsas de SPEI y, en muchos casos, no pueden soltar sus labores o usar celulares en áreas restringidas para revisar si ya cayó un pago.
 
-**VozCoDi MX** es una plataforma web unificada (Frontend + Backend Python/FastAPI + SQLite + IA) que convierte cualquier celular, laptop o computadora de oficina conectada a una bocina en un punto de cobro inteligente sin comisiones mediante **CoDi® y la API de Pey**, adaptado a tres sectores clave sobre un mismo motor:
+**Yeiya Pay** es una aplicación web instalable (PWA) con backend Python/FastAPI, persistencia en la nube con Supabase y cascada multimodal de IA que convierte cualquier celular o computadora conectada a una bocina en un punto de cobro instantáneo sin comisiones mediante **CoDi® y la API de Pey**, adaptado a tres sectores sobre un mismo motor:
 
 1. **Puestos de Comida y PyMEs (con Vista de Realidad Aumentada):** El dueño toma una foto a su carta impresa o cartulina y la IA extrae precios y descripciones automáticamente. Incluye una **Vista AR sobre cámara en vivo** enfocada en mostrar exclusivamente tarjetas flotantes de precio con descripción y botones directos de pago CoDi (QR dinámico y Push), además de caja táctil rápida por folios únicos (`ORD-101`, etc.) para evitar confusiones entre clientes.
 2. **Gasolineras (Despacho Seguro con Bocina):** El sistema opera desde la zona segura de caja conectado a una bocina de isla. Al confirmarse el cobro ligado a una bomba específica, la bocina anuncia automáticamente por voz: *"Bomba 4 pagó X pesos, favor de despachar"*.
@@ -56,7 +56,7 @@ El backend autenticado con Bearer Token genera códigos **QR CoDi dinámicos** (
 ## 4. Guion para el Video Demostrativo (Máximo 3 minutos)
 
 * **0:00 – 0:25 | El Problema en México:**
-  * *"En México, millones de puestos de comida, combis y gasolineras no pueden usar terminales bancarias por comisiones del 3.5% al 4%, sufren capturas falsas de SPEI y no pueden revisar el celular mientras despachan o cocinan. Presentamos **VozCoDi MX**: un solo motor sobre CoDi y Pey con 0% comisión y confirmación por voz."*
+  * *"En México, millones de puestos de comida, combis y gasolineras no pueden usar terminales bancarias por comisiones del 3.5% al 4%, sufren capturas falsas de SPEI y no pueden revisar el celular mientras despachan o cocinan. Presentamos **Yeiya Pay**: un solo motor sobre CoDi y Pey con 0% comisión y confirmación por voz."*
 * **0:25 – 1:15 | Uso 1: Puesto de Comida + Vista AR + Guía para Dueños:**
   * Muestra brevemente la pestaña **"Cuenta y Beneficios CoDi"** (guía para abrir cuenta + calculadora).
   * Entra a **"Puesto de Comida"**, abre **"Vista AR"** (muestra cámara en vivo con tarjetas solo de precio y descripción + botones CoDi).

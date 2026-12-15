@@ -1,11 +1,11 @@
 {
-  "name": "VozCoDi MX — Cobros CoDi con Voz y AR",
-  "short_name": "VozCoDi MX",
+  "name": "Yeiya Pay — Cobros CoDi con Voz y AR",
+  "short_name": "Yeiya Pay",
   "description": "Cobros instantáneos CoDi sin comisión para puestos de comida, gasolineras y combis.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#2563eb",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
   "lang": "es-MX",
   "icons": [
     {
