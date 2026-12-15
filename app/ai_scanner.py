@@ -1,10 +1,12 @@
 """Escáner inteligente de cartas/menús con cascada IA: Gemini -> Cerebras -> NVIDIA."""
 
 import base64
+from io import BytesIO
 import json
 import re
 from typing import Any
 import httpx
+from PIL import Image
 
 from app.config import Settings
 
@@ -20,6 +22,19 @@ MENU_PROMPT = (
 )
 
 
+def _prepare_image_payload(image_bytes: bytes, mime_type: str) -> tuple[str, str]:
+    """Reduce fotos pesadas de celular a máximo 1280px JPEG para evitar errores en APIs de visión."""
+    try:
+        with Image.open(BytesIO(image_bytes)) as img:
+            rgb = img.convert("RGB")
+            rgb.thumbnail((1280, 1280))
+            out = BytesIO()
+            rgb.save(out, format="JPEG", quality=85, optimize=True)
+            return base64.b64encode(out.getvalue()).decode("ascii"), "image/jpeg"
+    except Exception:
+        return base64.b64encode(image_bytes).decode("ascii"), mime_type or "image/jpeg"
+
+
 async def scan_menu_cascade(
     image_bytes: bytes,
     mime_type: str,
@@ -27,8 +42,7 @@ async def scan_menu_cascade(
 ) -> dict[str, Any]:
     """Intenta extraer platillos en cascada: Gemini -> Cerebras -> NVIDIA."""
     attempts: list[dict[str, Any]] = []
-    b64_img = base64.b64encode(image_bytes).decode("ascii")
-    clean_mime = mime_type or "image/jpeg"
+    b64_img, clean_mime = _prepare_image_payload(image_bytes, mime_type)
 
     providers: list[tuple[str, Any]] = []
     if settings.gemini_api_key:

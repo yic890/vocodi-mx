@@ -234,6 +234,7 @@ h1, h2, h3 {
   .products-grid { grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
 }
 .product-btn {
+  position: relative;
   text-align: left;
   background: #ffffff;
   border: 1px solid var(--border);
@@ -246,6 +247,23 @@ h1, h2, h3 {
   justify-content: space-between;
   transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
 }
+.prod-del-btn {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  border: none;
+  background: #f1f5f9;
+  color: var(--muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.prod-del-btn:hover { background: var(--danger-soft); color: var(--danger); }
 .product-btn:hover { border-color: var(--obsidian); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08); }
 .product-btn:active { transform: scale(0.97); }
 .product-btn .p-badge { font-size: 0.68rem; font-weight: 700; color: var(--coral); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -282,6 +300,39 @@ input[type="text"], input[type="number"], input[type="tel"], input[type="file"] 
   min-height: 44px;
 }
 input:focus { outline: none; border-color: var(--obsidian); background: #ffffff; }
+
+.input-sm-num { max-width: 105px; }
+
+.push-info-box {
+  margin-top: 0.65rem;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  padding: 0.7rem;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 10, 12, 0.72);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+.modal-card {
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 1.2rem;
+  max-width: 360px;
+  width: 100%;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+}
 
 /* Vista AR (solo precio + descripción + CoDi) */
 .ar-stage {

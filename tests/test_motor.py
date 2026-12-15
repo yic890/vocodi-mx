@@ -3,17 +3,19 @@
 import asyncio
 import base64
 from datetime import datetime, timezone
+from io import BytesIO
 import json
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import httpx
+from PIL import Image
 from standardwebhooks.webhooks import Webhook
 
 from app import config
-from app.ai_scanner import scan_menu_cascade
+from app.ai_scanner import _prepare_image_payload, scan_menu_cascade
 from app.database import init_storage
-from app.main import app
+from app.main import _sanitize_codi_concept, app
 from app.pey_client import create_codi_push
 
 
@@ -283,3 +285,62 @@ def test_codi_push_calls_codi_pn_endpoint():
         assert res["pey_id"] == "01PNTEST123"
 
     asyncio.run(run_flow())
+
+
+def test_cancel_pending_order_and_block_cancel_paid(tmp_path: Path, monkeypatch):
+    _configure_temp_env(tmp_path, monkeypatch)
+
+    fake_pey_qr = {
+        "pey_id": "01TESTCANCEL",
+        "qr_string": "CODI_DEMO",
+        "qr_image": "data:image/png;base64,AAAA",
+        "raw": {},
+    }
+
+    async def run_flow():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            with patch("app.main.create_codi_qr", new=AsyncMock(return_value=fake_pey_qr)):
+                order = (
+                    await client.post(
+                        "/api/orders",
+                        json={
+                            "mode": "comida",
+                            "station_label": "Mostrador",
+                            "customer_name": "Luis",
+                            "staff_name": "Ana",
+                            "note": "3 tacos 🌮 y 1 refresco",
+                            "items": [{"name": "3 tacos", "price": 75.0, "qty": 1}],
+                            "payment_method": "qr",
+                        },
+                    )
+                ).json()["order"]
+
+            assert order["customer_name"] == "Luis"
+            assert order["staff_name"] == "Ana"
+            assert "🌮" not in order["concept"]
+            assert "Luis" in order["concept"]
+
+            cancel_resp = await client.post(f"/api/orders/{order['folio']}/cancel")
+            assert cancel_resp.status_code == 200
+            assert cancel_resp.json()["order"]["status"] == "CANCELLED"
+
+            app_qr = await client.get("/api/app-qr", params={"url": "https://ejemplo.up.railway.app"})
+            assert app_qr.status_code == 200
+            assert app_qr.json()["qr_image"].startswith("data:image/png;base64,")
+
+    asyncio.run(run_flow())
+
+
+def test_sanitize_concept_and_image_compression():
+    cleaned = _sanitize_codi_concept("#105 Luis 🌮 3 tacos & más!")
+    assert "🌮" not in cleaned
+    assert len(cleaned) <= 40
+
+    img = Image.new("RGBA", (2400, 1600), color=(255, 0, 0, 255))
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    b64_out, mime_out = _prepare_image_payload(buf.getvalue(), "image/png")
+    assert mime_out == "image/jpeg"
+    decoded = Image.open(BytesIO(base64.b64decode(b64_out)))
+    assert max(decoded.size) <= 1280

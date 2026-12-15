@@ -27,6 +27,8 @@
         <span id="env-status" class="status-dot pill-warn">Conectando...</span>
         <span id="ws-status" class="status-dot pill-muted">En vivo</span>
 
+        <button id="btn-open-app-qr" class="btn-voice off" type="button">📲 QR Celular</button>
+
         <div class="voice-pill-group">
           <select id="voice-select" class="voice-select" aria-label="Voz">
             <option value="dalia">Dalia MX</option>
@@ -47,6 +49,21 @@
       <button class="tab" data-tab="corte" type="button">📊 Corte del Día</button>
     </nav>
   </header>
+
+  <!-- Modal QR para abrir e instalar en celular -->
+  <div id="app-qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Instalar en celular">
+    <div class="modal-card">
+      <div class="card-title-row">
+        <h3>Abrir en tu celular (PWA)</h3>
+        <button id="btn-close-app-qr" class="chip-btn" type="button">✕ Cerrar</button>
+      </div>
+      <p class="subcopy small mt-xs">Escanea con la cámara de tu celular y luego toca <strong>"Agregar a pantalla de inicio"</strong> para instalarla como app.</p>
+      <div class="qr-box mt-sm">
+        <img id="app-qr-img" alt="QR para abrir VozCoDi en celular" />
+        <p id="app-qr-url" class="qr-help"></p>
+      </div>
+    </div>
+  </div>
 
   <main class="app-shell">
     <section class="workspace-col">
@@ -208,7 +225,7 @@
       <div id="tab-corte" class="tab-pane">
         <div class="section-head">
           <div>
-            <h2>Corte de Caja Diario</h2>
+            <h2>Corte de Caja Diario (Hora CDMX)</h2>
             <p class="subcopy">Solo suma cobros reales confirmados por Webhook criptográfico de Pey.</p>
           </div>
           <div class="btn-group">
@@ -224,23 +241,29 @@
           <div class="kpi-card"><span>Estrella del día</span><strong id="kpi-top">-</strong></div>
         </div>
 
-        <div class="card mt-md">
-          <h3>Por giro</h3>
-          <div id="corte-by-mode" class="kpi-grid mt-sm"></div>
+        <div class="grid-two mt-md">
+          <div class="card">
+            <h3>Por giro</h3>
+            <div id="corte-by-mode" class="kpi-grid mt-sm"></div>
+          </div>
+          <div class="card">
+            <h3>Por quien atendió</h3>
+            <div id="corte-by-staff" class="kpi-grid mt-sm"></div>
+          </div>
         </div>
 
         <div class="card mt-md">
-          <h3>Movimientos recientes</h3>
+          <h3>Movimientos recientes y Notas</h3>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Folio</th>
-                  <th>Giro / Ref</th>
+                  <th>Cliente / Giro</th>
+                  <th>Atendió</th>
                   <th>Monto</th>
-                  <th>Método</th>
                   <th>Estado</th>
-                  <th>ID Pey</th>
+                  <th>Nota</th>
                 </tr>
               </thead>
               <tbody id="orders-tbody"></tbody>
@@ -275,12 +298,19 @@
           <p class="subcopy small">Toca productos a la izquierda para cobrar.</p>
         </div>
 
-        <div class="row-gap mt-sm">
-          <input id="custom-amount-input" type="number" step="0.01" min="0.01" placeholder="Monto libre ej. 45.50" />
-          <button id="btn-add-custom-amount" class="chip-btn" type="button">+ Monto</button>
+        <div class="stack-form mt-sm">
+          <div class="row-gap">
+            <input id="custom-amount-desc" type="text" placeholder="Concepto (ej. 3 tacos y 1 refresco)" />
+            <input id="custom-amount-input" class="input-sm-num" type="number" step="0.01" min="0.01" placeholder="$ MXN" />
+            <button id="btn-add-custom-amount" class="chip-btn" type="button">+ Monto</button>
+          </div>
+          <div class="row-gap">
+            <input id="customer-name-input" type="text" maxlength="40" placeholder="Cliente (ej. Luis)" />
+            <input id="staff-name-input" type="text" maxlength="30" placeholder="Atendió (ej. Dueña)" />
+          </div>
         </div>
 
-        <div class="stack-form mt-md">
+        <div class="stack-form mt-sm">
           <input id="push-phone" type="tel" maxlength="10" placeholder="Celular 10 dígitos (solo para CoDi Push)" />
           <button id="btn-pay-qr" class="btn btn-dark btn-lg" type="button">📱 Cobrar con QR CoDi</button>
           <button id="btn-pay-push" class="btn btn-emerald" type="button">📲 Enviar CoDi Push</button>
@@ -295,6 +325,8 @@
         <p id="active-concept" class="subcopy small mt-xs"></p>
         <p id="active-timer" class="timer-pill hidden"></p>
 
+        <div id="active-push-info" class="push-info-box hidden"></div>
+
         <div id="active-qr-wrap" class="qr-box hidden">
           <img id="active-qr-img" alt="Código QR CoDi" />
           <p class="qr-help">Cliente: abre tu app del banco → <strong>CoDi → Pagar</strong> y escanea este QR.</p>
@@ -303,7 +335,26 @@
         <div id="active-paid-banner" class="paid-banner hidden">
           ✅ ¡PAGO CONFIRMADO POR WEBHOOK!
         </div>
+
+        <div id="active-paid-actions" class="row-gap mt-sm hidden">
+          <button id="btn-send-wa" class="btn btn-emerald btn-sm" type="button">📲 Enviar Nota WhatsApp</button>
+          <button id="btn-copy-note" class="btn btn-outline btn-sm" type="button">📋 Copiar Nota</button>
+        </div>
+
+        <div id="active-pending-actions" class="mt-sm hidden">
+          <button id="btn-cancel-active" class="btn btn-outline btn-sm" type="button">✕ Cancelar cobro pendiente</button>
+        </div>
+
         <p id="active-error" class="error-box hidden"></p>
+      </div>
+
+      <!-- Pendientes en curso (multi-cliente) -->
+      <div id="pending-orders-card" class="card mt-sm hidden">
+        <div class="card-title-row">
+          <span class="field-label">Cobros pendientes en espera</span>
+          <span id="pending-count-badge" class="chip">0</span>
+        </div>
+        <div id="pending-orders-list" class="cart-list mt-xs"></div>
       </div>
 
       <div class="card voice-card mt-sm">

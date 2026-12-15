@@ -6,7 +6,9 @@ from collections import OrderedDict
 import csv
 from io import StringIO
 import json
+import re
 from typing import Any
+import unicodedata
 
 import edge_tts
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
@@ -18,6 +20,7 @@ from app.ai_scanner import parse_manual_menu_text, scan_menu_cascade
 from app.config import BASE_DIR, get_settings
 from app.database import (
     add_product,
+    cancel_order_record,
     create_order_record,
     deactivate_product,
     get_daily_summary,
@@ -34,6 +37,7 @@ from app.pey_client import (
     create_codi_push,
     create_codi_qr,
     get_bank_account_detail,
+    render_qr_data_url,
     verify_standard_webhook,
 )
 
@@ -99,6 +103,9 @@ class OrderItem(BaseModel):
 class OrderCreate(BaseModel):
     mode: str = Field(..., pattern="^(comida|gasolinera|combi)$")
     station_label: str = Field(default="", max_length=60)
+    customer_name: str = Field(default="", max_length=50)
+    staff_name: str = Field(default="", max_length=40)
+    note: str = Field(default="", max_length=120)
     items: list[OrderItem] = Field(..., min_length=1)
     payment_method: str = Field(default="qr", pattern="^(qr|push)$")
     phone_number: str = Field(default="", max_length=20)
@@ -110,20 +117,51 @@ class ManualMenuInput(BaseModel):
     save_to_catalog: bool = True
 
 
+def _sanitize_codi_concept(raw: str) -> str:
+    """Limpia emojis y símbolos raros para cumplir con formato limpio de CoDi (máx. 40 caracteres)."""
+    normalized = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode("ascii")
+    cleaned = re.sub(r"[^A-Za-z0-9 #\-\./]", " ", normalized)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return (cleaned or "Cobro CoDi")[:40]
+
+
+def _build_order_concept(body: OrderCreate, num_ref: str) -> str:
+    cust = body.customer_name.strip()
+    desc = body.note.strip() or (body.items[0].name if body.items else "")
+    if body.mode == "gasolinera":
+        base = f"{body.station_label or 'Bomba'} #{num_ref}"
+        if cust:
+            base += f" {cust}"
+    elif body.mode == "combi":
+        base = f"Boleto #{num_ref} {body.station_label or ''}"
+        if cust:
+            base += f" {cust}"
+    else:
+        parts = [f"#{num_ref}"]
+        if cust:
+            parts.append(cust)
+        if desc:
+            parts.append(desc)
+        base = " ".join(parts)
+    return _sanitize_codi_concept(base)
+
+
 def build_voice_announcement(order: dict[str, Any]) -> str:
     """Construye la frase exacta que cantará la app/bocina al confirmarse el webhook."""
     amt = float(order["amount"])
     amt_str = f"{int(amt)}" if amt.is_integer() else f"{amt:.2f}"
     mode = order["mode"]
     station = order.get("station_label") or ""
+    cust = order.get("customer_name") or ""
+    cust_part = f" de {cust}" if cust else ""
 
     if mode == "gasolinera":
         bomba = station or "Bomba asignada"
-        return f"{bomba} pagó {amt_str} pesos, favor de despachar."
+        return f"{bomba} pagó {amt_str} pesos{cust_part}, favor de despachar."
     if mode == "combi":
         destino = station or "tramo autorizado"
-        return f"Boleto {order['num_ref']} pagado por {amt_str} pesos, {destino}."
-    return f"Pago confirmado de {amt_str} pesos. Orden {order['num_ref']}."
+        return f"Boleto {order['num_ref']} pagado por {amt_str} pesos{cust_part}, {destino}."
+    return f"Pago confirmado de {amt_str} pesos{cust_part}. Orden {order['num_ref']}."
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -215,6 +253,13 @@ async def synthesize_voice(
         raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"TTS neuronal no disponible: {exc}")
+
+
+@app.get("/api/app-qr")
+async def app_qr_code(request: Request, url: str = "") -> dict[str, Any]:
+    """Genera un código QR en PNG base64 para abrir e instalar la PWA en el celular."""
+    target = url.strip() or str(request.base_url).rstrip("/")
+    return {"url": target, "qr_image": render_qr_data_url(target)}
 
 
 @app.get("/api/pey/accounts")
@@ -332,8 +377,7 @@ async def api_create_order(body: OrderCreate) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="El monto total debe ser mayor a cero.")
 
     folio, num_ref = next_folio_and_ref(settings)
-    label_part = f" - {body.station_label}" if body.station_label else ""
-    concept = f"Orden {num_ref}{label_part}"[:40]
+    concept = _build_order_concept(body, num_ref)
     items_dump = [i.model_dump() for i in body.items]
 
     order = create_order_record(
@@ -347,6 +391,9 @@ async def api_create_order(body: OrderCreate) -> dict[str, Any]:
         concept=concept,
         payment_method=body.payment_method,
         phone_number=body.phone_number,
+        customer_name=body.customer_name,
+        staff_name=body.staff_name,
+        note=body.note,
     )
 
     try:
@@ -414,6 +461,17 @@ async def api_get_order(folio: str) -> dict[str, Any]:
     if not order:
         raise HTTPException(status_code=404, detail="Orden no encontrada")
     return {"order": order}
+
+
+@app.post("/api/orders/{folio}/cancel")
+async def api_cancel_order(folio: str) -> dict[str, Any]:
+    settings = get_settings()
+    ok, order, msg = cancel_order_record(settings, folio=folio)
+    if not order:
+        raise HTTPException(status_code=404, detail=msg)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"cancelled": True, "order": order}
 
 
 @app.post("/webhooks/pey")

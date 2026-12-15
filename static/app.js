@@ -12,10 +12,14 @@ const state = {
   audioUnlocked: false,
   audioCtx: null,
   qrTimerId: null,
+  pollTimerId: null,
 };
 
 const SILENT_WAV_DATA_URI =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+const fmtMXN = (n) =>
+  `$${Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function unlockAudioPlayer() {
   if (state.audioUnlocked) return;
@@ -32,9 +36,6 @@ function unlockAudioPlayer() {
     // Ignorar si no se pudo desbloquear aún
   }
 }
-
-const fmtMXN = (n) =>
-  `$${Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function playChime() {
   try {
@@ -57,7 +58,7 @@ function playChime() {
       osc.stop(now + idx * 0.11 + 0.3);
     });
   } catch {
-    // Ignorar si está bloqueado por políticas de audio
+    // Ignorar
   }
 }
 
@@ -144,7 +145,33 @@ voiceBtn.addEventListener("click", () => {
   }
 });
 
-// Sincroniza tabs desktop y bottom-nav móvil
+// Modal QR para instalar/abrir en celular
+const appQrModal = document.getElementById("app-qr-modal");
+document.getElementById("btn-open-app-qr").addEventListener("click", async () => {
+  appQrModal.classList.remove("hidden");
+  const currentUrl = window.location.origin;
+  document.getElementById("app-qr-url").textContent = currentUrl;
+  try {
+    const res = await fetch(`/api/app-qr?url=${encodeURIComponent(currentUrl)}`);
+    const data = await res.json();
+    if (data.qr_image) document.getElementById("app-qr-img").src = data.qr_image;
+  } catch {
+    document.getElementById("app-qr-url").textContent = `Abre manualmente: ${currentUrl}`;
+  }
+});
+document.getElementById("btn-close-app-qr").addEventListener("click", () => {
+  appQrModal.classList.add("hidden");
+});
+
+// Recordar nombre de quien atiende en este dispositivo
+const staffInput = document.getElementById("staff-name-input");
+const savedStaff = localStorage.getItem("vocodi_staff_name");
+if (savedStaff) staffInput.value = savedStaff;
+staffInput.addEventListener("input", () => {
+  localStorage.setItem("vocodi_staff_name", staffInput.value);
+});
+
+// Tabs
 function activateTab(target) {
   document.querySelectorAll(".tab, .m-tab").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === target);
@@ -168,7 +195,6 @@ document.querySelectorAll(".tab, .m-tab").forEach((btn) => {
   btn.addEventListener("click", () => activateTab(btn.dataset.tab));
 });
 
-// Selector de bomba en Gasolinera
 document.querySelectorAll("#pump-selector .select-pill").forEach((pill) => {
   pill.addEventListener("click", () => {
     document.querySelectorAll("#pump-selector .select-pill").forEach((p) => p.classList.remove("active"));
@@ -210,10 +236,7 @@ async function loadPeyAccounts() {
     }
 
     if (!data.configured_by_id) {
-      detail.innerHTML = `
-        <div>✅ <strong>${escapeHtml(data.message)}</strong></div>
-        <div class="subcopy small">Para mostrar estatus exacto aquí, agrega <code>PEY_BANK_ACCOUNT_ID</code> en Railway.</div>
-      `;
+      detail.innerHTML = `<div>✅ <strong>${escapeHtml(data.message)}</strong></div>`;
       return;
     }
 
@@ -248,6 +271,11 @@ async function loadProducts() {
   renderARCards();
 }
 
+async function deleteProduct(productId) {
+  const res = await fetch(`/api/products/${productId}`, { method: "DELETE" });
+  if (res.ok) await loadProducts();
+}
+
 function renderProducts() {
   const byMode = {
     comida: document.getElementById("comida-products"),
@@ -270,6 +298,17 @@ function renderProducts() {
       </div>
       <div class="p-price">${fmtMXN(p.price)}</div>
     `;
+    if (p.mode === "comida") {
+      const del = document.createElement("span");
+      del.className = "prod-del-btn";
+      del.title = "Quitar platillo";
+      del.textContent = "✕";
+      del.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        deleteProduct(p.id);
+      });
+      btn.appendChild(del);
+    }
     btn.addEventListener("click", () => addToCart(p));
     container.appendChild(btn);
   });
@@ -382,17 +421,20 @@ document.getElementById("btn-clear-cart").addEventListener("click", () => {
 });
 
 document.getElementById("btn-add-custom-amount").addEventListener("click", () => {
-  const input = document.getElementById("custom-amount-input");
-  const amt = parseFloat(input.value);
+  const amtInput = document.getElementById("custom-amount-input");
+  const descInput = document.getElementById("custom-amount-desc");
+  const amt = parseFloat(amtInput.value);
   if (!amt || amt <= 0) return alert("Ingresa un monto válido mayor a cero.");
+  const customDesc = descInput.value.trim();
   const label =
-    state.mode === "gasolinera"
+    customDesc ||
+    (state.mode === "gasolinera"
       ? `Carga libre ${state.pump}`
       : state.mode === "combi"
-      ? `Pasaje exacto`
-      : `Monto libre`;
+      ? "Pasaje exacto"
+      : "Consumo directo");
   state.cart.push({ product_id: null, name: label, price: amt, qty: 1 });
-  input.value = "";
+  amtInput.value = "";
   renderCart();
 });
 
@@ -442,12 +484,87 @@ function startQrCountdown(seconds) {
   const renderTick = () => {
     const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
     const ss = String(remaining % 60).padStart(2, "0");
-    timerEl.textContent = remaining > 0 ? `⏳ QR vigente: ${mm}:${ss}` : "QR expirado";
+    timerEl.textContent = remaining > 0 ? `⏳ Vigente: ${mm}:${ss}` : "⚠️ Solicitud expirada — genera un nuevo cobro";
     if (remaining <= 0) clearInterval(state.qrTimerId);
     remaining -= 1;
   };
   renderTick();
   state.qrTimerId = setInterval(renderTick, 1000);
+}
+
+// Respaldo de consulta cada 4s por si el celular suspende el WebSocket
+function startOrderPolling(folio) {
+  stopOrderPolling();
+  if (!folio || folio === "ERROR") return;
+  state.pollTimerId = setInterval(async () => {
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(folio)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const fresh = data.order;
+      if (!fresh) return;
+      if (fresh.status !== "PENDING") {
+        stopOrderPolling();
+        const wasPending = state.activeOrder && state.activeOrder.status === "PENDING";
+        showActiveOrder(fresh, fresh.error_message || "");
+        if (fresh.status === "PAID" && wasPending) {
+          speak(buildClientVoiceText(fresh));
+        }
+        loadPendingOrders();
+        loadCorte();
+      }
+    } catch {
+      // Ignorar fallos momentáneos de red
+    }
+  }, 4000);
+}
+
+function stopOrderPolling() {
+  if (state.pollTimerId) {
+    clearInterval(state.pollTimerId);
+    state.pollTimerId = null;
+  }
+}
+
+function buildClientVoiceText(order) {
+  const amt = Number(order.amount || 0);
+  const amtStr = Number.isInteger(amt) ? String(amt) : amt.toFixed(2);
+  const cust = order.customer_name ? ` de ${order.customer_name}` : "";
+  if (order.mode === "gasolinera") {
+    return `${order.station_label || "Bomba"} pagó ${amtStr} pesos${cust}, favor de despachar.`;
+  }
+  if (order.mode === "combi") {
+    return `Boleto ${order.num_ref} pagado por ${amtStr} pesos${cust}, ${order.station_label || "tramo"}.`;
+  }
+  return `Pago confirmado de ${amtStr} pesos${cust}. Orden ${order.num_ref}.`;
+}
+
+function formatReceiptText(order) {
+  const itemsText = (order.items || [])
+    .map((i) => `- ${i.qty}x ${i.name} (${fmtMXN(i.price * i.qty)})`)
+    .join("\n");
+  const lines = [
+    `*NOTA DE PAGO · VozCoDi MX (CoDi 0% comisión)*`,
+    `Folio: ${order.folio}`,
+    `Estado: ${order.status === "PAID" ? "PAGADO ✅" : order.status}`,
+    order.customer_name ? `Cliente: ${order.customer_name}` : null,
+    order.staff_name ? `Atendió: ${order.staff_name}` : null,
+    `Referencia: ${order.station_label || order.mode}`,
+    itemsText ? `Detalle:\n${itemsText}` : null,
+    `Total pagado: ${fmtMXN(order.amount)} MXN`,
+    order.transaction_id ? `ID Transacción Pey: ${order.transaction_id}` : null,
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+function openWhatsAppReceipt(order) {
+  const text = formatReceiptText(order);
+  const digits = String(order.phone_number || "").replace(/\D/g, "");
+  const waUrl =
+    digits.length === 10
+      ? `https://wa.me/52${digits}?text=${encodeURIComponent(text)}`
+      : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(waUrl, "_blank", "noopener");
 }
 
 // Crear orden / cobrar con Pey
@@ -467,6 +584,9 @@ async function submitOrder(method) {
   const payload = {
     mode: state.mode,
     station_label: stationLabel,
+    customer_name: document.getElementById("customer-name-input").value.trim(),
+    staff_name: document.getElementById("staff-name-input").value.trim(),
+    note: document.getElementById("custom-amount-desc").value.trim(),
     items: state.cart,
     payment_method: method,
     phone_number: phone,
@@ -482,9 +602,18 @@ async function submitOrder(method) {
     if (!res.ok) {
       const msg = data?.detail?.message || data?.detail || "Error creando cobro en Pey";
       showActiveOrder(data?.detail?.order || { folio: "ERROR", status: "ERROR", concept: "" }, msg);
+      loadPendingOrders();
       return;
     }
+
+    // Limpiar carrito y datos del cliente actual para atender rápido al siguiente
+    state.cart = [];
+    document.getElementById("customer-name-input").value = "";
+    document.getElementById("custom-amount-desc").value = "";
+    renderCart();
+
     showActiveOrder(data.order, "");
+    loadPendingOrders();
     if (window.innerWidth <= 820) {
       document.getElementById("active-order-card").scrollIntoView({ behavior: "smooth" });
     }
@@ -500,33 +629,67 @@ function showActiveOrder(order, errorMsg) {
   const badgeEl = document.getElementById("active-badge");
   const conceptEl = document.getElementById("active-concept");
   const timerEl = document.getElementById("active-timer");
+  const pushInfo = document.getElementById("active-push-info");
   const qrWrap = document.getElementById("active-qr-wrap");
   const qrImg = document.getElementById("active-qr-img");
   const paidBanner = document.getElementById("active-paid-banner");
+  const paidActions = document.getElementById("active-paid-actions");
+  const pendingActions = document.getElementById("active-pending-actions");
   const errEl = document.getElementById("active-error");
 
   card.classList.remove("hidden");
   folioEl.textContent = `${order.folio || "Orden"} · ${fmtMXN(order.amount || 0)}`;
-  conceptEl.textContent = order.concept || "";
+  const extraParts = [order.concept, order.customer_name ? `Cliente: ${order.customer_name}` : ""].filter(Boolean);
+  conceptEl.textContent = extraParts.join(" · ");
+
   badgeEl.textContent = order.status || "PENDING";
   badgeEl.className =
-    order.status === "PAID" ? "status-dot pill-ok" : order.status === "ERROR" ? "status-dot pill-err" : "status-dot pill-warn";
+    order.status === "PAID"
+      ? "status-dot pill-ok"
+      : order.status === "ERROR" || order.status === "CANCELLED"
+      ? "status-dot pill-err"
+      : "status-dot pill-warn";
 
   if (order.status === "PAID") {
     if (state.qrTimerId) clearInterval(state.qrTimerId);
+    stopOrderPolling();
     timerEl.classList.add("hidden");
-    paidBanner.classList.remove("hidden");
+    pushInfo.classList.add("hidden");
     qrWrap.classList.add("hidden");
-  } else {
+    pendingActions.classList.add("hidden");
+    paidBanner.classList.remove("hidden");
+    paidActions.classList.remove("hidden");
+  } else if (order.status === "PENDING") {
     paidBanner.classList.add("hidden");
+    paidActions.classList.add("hidden");
+    pendingActions.classList.remove("hidden");
+    startOrderPolling(order.folio);
+
     if (order.qr_image) {
       qrImg.src = order.qr_image;
       qrWrap.classList.remove("hidden");
+      pushInfo.classList.add("hidden");
+      startQrCountdown(600);
+    } else if (order.payment_method === "push") {
+      qrWrap.classList.add("hidden");
+      const tail = String(order.phone_number || "").slice(-4);
+      pushInfo.textContent = `📲 CoDi Push enviado al celular terminado en ${tail || "****"}. Esperando que el cliente autorice en su app bancaria...`;
+      pushInfo.classList.remove("hidden");
       startQrCountdown(600);
     } else {
       timerEl.classList.add("hidden");
       qrWrap.classList.add("hidden");
+      pushInfo.classList.add("hidden");
     }
+  } else {
+    if (state.qrTimerId) clearInterval(state.qrTimerId);
+    stopOrderPolling();
+    timerEl.classList.add("hidden");
+    pushInfo.classList.add("hidden");
+    qrWrap.classList.add("hidden");
+    paidBanner.classList.add("hidden");
+    paidActions.classList.add("hidden");
+    pendingActions.classList.add("hidden");
   }
 
   if (errorMsg || order.error_message) {
@@ -534,6 +697,78 @@ function showActiveOrder(order, errorMsg) {
     errEl.classList.remove("hidden");
   } else {
     errEl.classList.add("hidden");
+  }
+}
+
+async function cancelOrder(folio) {
+  if (!folio) return;
+  const res = await fetch(`/api/orders/${encodeURIComponent(folio)}/cancel`, { method: "POST" });
+  if (res.ok) {
+    const data = await res.json();
+    if (state.activeOrder && state.activeOrder.folio === folio) {
+      showActiveOrder(data.order, "");
+    }
+    await loadPendingOrders();
+    await loadCorte();
+  }
+}
+
+document.getElementById("btn-cancel-active").addEventListener("click", () => {
+  if (state.activeOrder) cancelOrder(state.activeOrder.folio);
+});
+
+document.getElementById("btn-send-wa").addEventListener("click", () => {
+  if (state.activeOrder) openWhatsAppReceipt(state.activeOrder);
+});
+
+document.getElementById("btn-copy-note").addEventListener("click", async () => {
+  if (!state.activeOrder) return;
+  try {
+    await navigator.clipboard.writeText(formatReceiptText(state.activeOrder));
+    alert("Nota copiada al portapapeles.");
+  } catch {
+    alert(formatReceiptText(state.activeOrder));
+  }
+});
+
+async function loadPendingOrders() {
+  try {
+    const res = await fetch("/api/orders?limit=25");
+    const data = await res.json();
+    const pending = (data.orders || []).filter((o) => o.status === "PENDING");
+    const card = document.getElementById("pending-orders-card");
+    const badge = document.getElementById("pending-count-badge");
+    const list = document.getElementById("pending-orders-list");
+
+    badge.textContent = String(pending.length);
+    if (!pending.length) {
+      card.classList.add("hidden");
+      list.innerHTML = "";
+      return;
+    }
+
+    card.classList.remove("hidden");
+    list.innerHTML = "";
+    pending.forEach((o) => {
+      const row = document.createElement("div");
+      row.className = "cart-row";
+      const who = o.customer_name ? ` · ${o.customer_name}` : "";
+      row.innerHTML = `
+        <div>
+          <div><strong>${escapeHtml(o.folio)}</strong> · ${fmtMXN(o.amount)}</div>
+          <div class="small subcopy">${escapeHtml(o.station_label || o.mode)}${escapeHtml(who)}</div>
+        </div>
+        <div class="cart-qty-controls">
+          <button class="chip-btn" data-open="${escapeHtml(o.folio)}" type="button">Ver</button>
+          <button class="chip-btn" data-cancel="${escapeHtml(o.folio)}" type="button">✕</button>
+        </div>
+      `;
+      row.querySelector("[data-open]").addEventListener("click", () => showActiveOrder(o, ""));
+      row.querySelector("[data-cancel]").addEventListener("click", () => cancelOrder(o.folio));
+      list.appendChild(row);
+    });
+  } catch {
+    // Silencioso
   }
 }
 
@@ -552,14 +787,14 @@ document.getElementById("form-scan-menu").addEventListener("submit", async (e) =
   const fd = new FormData();
   fd.append("file", fileInput.files[0]);
   fd.append("save_to_catalog", "true");
-  feedback.textContent = "Analizando carta con cascada IA...";
+  feedback.textContent = "Comprimiendo foto y analizando con cascada IA...";
 
   const res = await fetch("/api/menu/scan", { method: "POST", body: fd });
   const data = await res.json();
   if (data.warning) {
     feedback.textContent = data.warning;
   } else {
-    feedback.textContent = `Se agregaron ${data.saved_items?.length || 0} productos (${data.provider}).`;
+    feedback.textContent = `Se agregaron ${data.saved_items?.length || 0} productos desde la carta (${data.provider}).`;
     await loadProducts();
   }
 });
@@ -598,7 +833,7 @@ updateCalc();
 
 // Corte del día
 async function loadCorte() {
-  const [corteRes, ordersRes] = await Promise.all([fetch("/api/corte-dia"), fetch("/api/orders")]);
+  const [corteRes, ordersRes] = await Promise.all([fetch("/api/corte-dia"), fetch("/api/orders?limit=40")]);
   const corte = await corteRes.json();
   const ordersData = await ordersRes.json();
 
@@ -617,18 +852,51 @@ async function loadCorte() {
     modeBox.appendChild(tag);
   });
 
+  const staffBox = document.getElementById("corte-by-staff");
+  staffBox.innerHTML = "";
+  const staffEntries = Object.entries(corte.by_staff || {});
+  if (!staffEntries.length) {
+    staffBox.innerHTML = '<p class="subcopy small">Sin ventas confirmadas hoy.</p>';
+  } else {
+    staffEntries.forEach(([s, info]) => {
+      const tag = document.createElement("div");
+      tag.className = "kpi-card";
+      tag.innerHTML = `<span>${escapeHtml(s)} (${info.orders})</span><strong>${fmtMXN(info.total)}</strong>`;
+      staffBox.appendChild(tag);
+    });
+  }
+
   const tbody = document.getElementById("orders-tbody");
   tbody.innerHTML = "";
   (ordersData.orders || []).forEach((o) => {
     const tr = document.createElement("tr");
+    const who = o.customer_name ? `${o.customer_name} · ` : "";
     tr.innerHTML = `
       <td>${escapeHtml(o.folio)}</td>
-      <td>${escapeHtml(o.mode)} · ${escapeHtml(o.station_label)}</td>
+      <td>${escapeHtml(who)}${escapeHtml(o.mode)} (${escapeHtml(o.station_label)})</td>
+      <td>${escapeHtml(o.staff_name || "Caja")}</td>
       <td>${fmtMXN(o.amount)}</td>
-      <td>${escapeHtml(o.payment_method)}</td>
       <td>${escapeHtml(o.status)}</td>
-      <td>${escapeHtml(o.transaction_id || o.pey_id || "-")}</td>
+      <td></td>
     `;
+    const actionCell = tr.lastElementChild;
+    if (o.status === "PAID") {
+      const waBtn = document.createElement("button");
+      waBtn.type = "button";
+      waBtn.className = "chip-btn";
+      waBtn.textContent = "📲 Nota";
+      waBtn.addEventListener("click", () => openWhatsAppReceipt(o));
+      actionCell.appendChild(waBtn);
+    } else if (o.status === "PENDING") {
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "chip-btn";
+      cancelBtn.textContent = "✕ Quitar";
+      cancelBtn.addEventListener("click", () => cancelOrder(o.folio));
+      actionCell.appendChild(cancelBtn);
+    } else {
+      actionCell.textContent = "-";
+    }
     tbody.appendChild(tr);
   });
 }
@@ -665,6 +933,7 @@ function connectWS() {
           showActiveOrder(order, "");
         }
         speak(announcement);
+        loadPendingOrders();
         loadCorte();
       }
     } catch (e) {
@@ -684,6 +953,7 @@ function escapeHtml(str) {
 loadHealth();
 loadPeyAccounts();
 loadProducts();
+loadPendingOrders();
 connectWS();
 
 if ("serviceWorker" in navigator) {

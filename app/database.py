@@ -1,15 +1,21 @@
 """Capa de persistencia dual: Supabase REST (HTTPS) si está configurado, o SQLite local."""
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sqlite3
 from typing import Any, Iterator
+from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.config import Settings
+
+try:
+    CDMX_TZ = ZoneInfo("America/Mexico_City")
+except Exception:
+    CDMX_TZ = timezone(timedelta(hours=-6))
 
 DEFAULT_PRODUCTS = [
     ("comida", "Quesadilla de Chicharrón", "Tortilla hecha a mano con queso Oaxaca y salsa verde", 28.0, "Puesto"),
@@ -34,10 +40,42 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _hydrate_order(row: dict[str, Any]) -> dict[str, Any]:
-    """Deserializa items_json dentro del diccionario de orden."""
+def cdmx_today_str() -> str:
+    """Devuelve la fecha actual YYYY-MM-DD en hora de Ciudad de México."""
+    return datetime.now(CDMX_TZ).strftime("%Y-%m-%d")
+
+
+def _to_cdmx_date(iso_str: str) -> str:
+    """Convierte un timestamp ISO a fecha YYYY-MM-DD en zona horaria CDMX."""
+    if not iso_str:
+        return ""
     try:
-        row["items"] = json.loads(row.get("items_json") or "[]")
+        normalized = iso_str.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(CDMX_TZ).strftime("%Y-%m-%d")
+    except Exception:
+        return str(iso_str)[:10]
+
+
+def _hydrate_order(row: dict[str, Any]) -> dict[str, Any]:
+    """Deserializa items_json y metadatos (cliente, mesero, nota) manteniendo compatibilidad."""
+    raw = row.get("items_json") or "[]"
+    row["customer_name"] = ""
+    row["staff_name"] = ""
+    row["note"] = ""
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            row["items"] = parsed
+        elif isinstance(parsed, dict):
+            row["items"] = parsed.get("items") or []
+            row["customer_name"] = str(parsed.get("customer_name") or "")
+            row["staff_name"] = str(parsed.get("staff_name") or "")
+            row["note"] = str(parsed.get("note") or "")
+        else:
+            row["items"] = []
     except json.JSONDecodeError:
         row["items"] = []
     return row
@@ -264,15 +302,27 @@ def create_order_record(
     concept: str,
     payment_method: str,
     phone_number: str = "",
+    customer_name: str = "",
+    staff_name: str = "",
+    note: str = "",
 ) -> dict[str, Any]:
     """Registra una nueva orden en el almacenamiento activo."""
     now = utc_now_iso()
+    packed_items = json.dumps(
+        {
+            "items": items,
+            "customer_name": customer_name.strip(),
+            "staff_name": staff_name.strip(),
+            "note": note.strip(),
+        },
+        ensure_ascii=False,
+    )
     record = {
         "folio": folio,
         "num_ref": num_ref,
         "mode": mode,
         "station_label": station_label.strip(),
-        "items_json": json.dumps(items, ensure_ascii=False),
+        "items_json": packed_items,
         "amount": round(float(amount), 2),
         "concept": concept.strip(),
         "payment_method": payment_method,
@@ -347,6 +397,26 @@ def update_order_pey_data(
         )
         row = conn.execute("SELECT * FROM orders WHERE folio = ?", (folio,)).fetchone()
         return _hydrate_order(dict(row)) if row else None
+
+
+def cancel_order_record(settings: Settings, folio: str) -> tuple[bool, dict[str, Any] | None, str]:
+    """Cancela una orden PENDING o ERROR sin tocar órdenes ya pagadas."""
+    order = get_order_by_folio(settings, folio)
+    if not order:
+        return False, None, "Orden no encontrada."
+    if order["status"] == "PAID":
+        return False, order, "No se puede cancelar una orden ya pagada."
+
+    updated = update_order_pey_data(
+        settings,
+        folio=folio,
+        pey_id=order.get("pey_id", ""),
+        qr_string=order.get("qr_string", ""),
+        qr_image=order.get("qr_image", ""),
+        status="CANCELLED",
+        error_message="Cancelada manualmente",
+    )
+    return True, updated, "Orden cancelada."
 
 
 def get_order_by_folio(settings: Settings, folio: str) -> dict[str, Any] | None:
@@ -510,56 +580,47 @@ def record_webhook_and_mark_paid(
 
 
 def get_daily_summary(settings: Settings, date_prefix: str | None = None) -> dict[str, Any]:
-    """Calcula el corte de caja del día para los 3 usos."""
-    if not date_prefix:
-        date_prefix = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    """Calcula el corte de caja del día en hora CDMX para los 3 usos y por mesero."""
+    target_date = date_prefix or cdmx_today_str()
 
     if settings.use_supabase:
-        all_orders = _sb_request(
+        all_rows = _sb_request(
             settings,
             "GET",
             "orders",
             params={"select": "*", "order": "id.desc", "limit": "500"},
         )
-        paid_rows = [
-            o for o in all_orders
-            if o.get("status") == "PAID"
-            and (str(o.get("paid_at", "")).startswith(date_prefix) or str(o.get("created_at", "")).startswith(date_prefix))
-        ]
-        pending_count = sum(
-            1 for o in all_orders
-            if o.get("status") == "PENDING" and str(o.get("created_at", "")).startswith(date_prefix)
-        )
     else:
         with _sqlite_conn(settings.db_path) as conn:
-            paid_rows = [
+            all_rows = [
                 dict(r)
-                for r in conn.execute(
-                    """
-                    SELECT * FROM orders
-                    WHERE status = 'PAID' AND (paid_at LIKE ? OR created_at LIKE ?)
-                    ORDER BY id DESC
-                    """,
-                    (f"{date_prefix}%", f"{date_prefix}%"),
-                ).fetchall()
+                for r in conn.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 500").fetchall()
             ]
-            pending_count = conn.execute(
-                "SELECT COUNT(*) AS c FROM orders WHERE status = 'PENDING' AND created_at LIKE ?",
-                (f"{date_prefix}%",),
-            ).fetchone()["c"]
 
+    paid_orders: list[dict[str, Any]] = []
+    pending_count = 0
     total_mxn = 0.0
     by_mode: dict[str, dict[str, Any]] = {
         "comida": {"orders": 0, "total": 0.0},
         "gasolinera": {"orders": 0, "total": 0.0},
         "combi": {"orders": 0, "total": 0.0},
     }
+    by_staff: dict[str, dict[str, Any]] = {}
     item_counts: dict[str, int] = {}
 
-    orders_list = []
-    for raw in paid_rows:
+    for raw in all_rows:
         order = _hydrate_order(dict(raw))
-        orders_list.append(order)
+        ref_day = _to_cdmx_date(order.get("paid_at") or order.get("created_at") or "")
+        if ref_day != target_date:
+            continue
+
+        if order["status"] == "PENDING":
+            pending_count += 1
+            continue
+        if order["status"] != "PAID":
+            continue
+
+        paid_orders.append(order)
         amt = float(order["amount"])
         total_mxn += amt
         m = order["mode"]
@@ -567,6 +628,12 @@ def get_daily_summary(settings: Settings, date_prefix: str | None = None) -> dic
             by_mode[m] = {"orders": 0, "total": 0.0}
         by_mode[m]["orders"] += 1
         by_mode[m]["total"] = round(by_mode[m]["total"] + amt, 2)
+
+        staff = order.get("staff_name") or "Caja Principal"
+        if staff not in by_staff:
+            by_staff[staff] = {"orders": 0, "total": 0.0}
+        by_staff[staff]["orders"] += 1
+        by_staff[staff]["total"] = round(by_staff[staff]["total"] + amt, 2)
 
         for it in order["items"]:
             name = it.get("name", "Consumo")
@@ -577,20 +644,21 @@ def get_daily_summary(settings: Settings, date_prefix: str | None = None) -> dic
     saved_fee = round(total_mxn * 0.0406, 2)
 
     spoken_summary = (
-        f"Corte del día: llevas {len(orders_list)} cobros confirmados por {total_mxn:.2f} pesos directo en tu cuenta, "
+        f"Corte del día: llevas {len(paid_orders)} cobros confirmados por {total_mxn:.2f} pesos directo en tu cuenta, "
         f"con cero pesos de comisión. Te ahorraste aproximadamente {saved_fee:.2f} pesos frente a una terminal bancaria. "
         f"Lo más vendido hoy fue: {top_item}."
     )
 
     return {
-        "date": date_prefix,
-        "paid_orders_count": len(orders_list),
-        "pending_orders_count": int(pending_count),
+        "date": target_date,
+        "paid_orders_count": len(paid_orders),
+        "pending_orders_count": pending_count,
         "total_mxn": round(total_mxn, 2),
         "estimated_fee_saved_mxn": saved_fee,
         "top_item": top_item,
         "by_mode": by_mode,
+        "by_staff": by_staff,
         "item_counts": item_counts,
         "spoken_summary": spoken_summary,
-        "paid_orders": orders_list,
+        "paid_orders": paid_orders,
     }
