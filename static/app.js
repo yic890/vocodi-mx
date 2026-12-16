@@ -516,7 +516,6 @@ if (btnCloseManual && manualPanel) {
 }
 
 const customerInput = document.getElementById("customer-name-input");
-const staffInput = document.getElementById("staff-name-input");
 const btnClearCustomer = document.getElementById("btn-clear-customer");
 const btnClearStaff = document.getElementById("btn-clear-staff");
 const ownerBadge = document.getElementById("cart-owner-badge");
@@ -544,6 +543,7 @@ btnClearCustomer?.addEventListener("click", () => {
 });
 btnClearStaff?.addEventListener("click", () => {
   staffInput.value = "";
+  localStorage.setItem("yeiya_staff_name", "");
   updateNameUI();
   staffInput.focus();
 });
