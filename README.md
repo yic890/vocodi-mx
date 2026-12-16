@@ -1,7 +1,7 @@
 # Yeiya Pay
 
 **PWA + Motor unificado** de cobros digitales con **CoDi® + API de Pey** para tres sectores en México:
-1. **Puestos de Comida / PyMEs:** Escáner de carta con cascada IA (`Gemini -> Cerebras -> NVIDIA`) + **Vista AR** (solo tarjetas de precio con descripción + botones CoDi) + caja rápida por folios únicos.
+1. **Puestos de Comida / PyMEs:** Escáner de carta con cascada IA (`Gemini -> Cerebras -> NVIDIA`) + menú rápido + caja táctil por folios únicos y nombre de cliente.
 2. **Gasolineras:** Cobros ligados por bomba desde oficina segura hacia bocina de despacho.
 3. **Combis / Transporte:** Tarifas por tramo/km selladas dentro del QR dinámico + boletos con folio único.
 

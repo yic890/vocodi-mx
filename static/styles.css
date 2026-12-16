@@ -494,7 +494,91 @@ input[type="text"], input[type="number"], input[type="tel"], input[type="file"] 
   min-height: 42px;
 }
 input:focus { outline: none; border-color: var(--lav-500); background: var(--card-solid); }
-.input-sm-num { max-width: 92px; }
+.input-sm-num { max-width: 98px; }
+
+.owner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--lav-100);
+  color: var(--lav-800);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  margin-bottom: 0.5rem;
+}
+
+.manual-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.manual-box {
+  background: var(--lav-50);
+  border: 1px dashed var(--lav-300);
+  border-radius: 14px;
+  padding: 0.65rem;
+}
+
+.clear-inline-link {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.clear-inline-link:hover { color: var(--ink); }
+
+.name-fields-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.input-clear-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.mini-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.input-with-x {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-with-x input {
+  padding-right: 1.9rem;
+}
+
+.clear-x-btn {
+  position: absolute;
+  right: 0.42rem;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--lav-100);
+  color: var(--lav-800);
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.clear-x-btn:hover { background: var(--danger-soft); color: var(--danger); }
 
 .push-info-box {
   margin-top: 0.6rem;

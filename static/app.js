@@ -500,6 +500,55 @@ document.getElementById("btn-clear-cart").addEventListener("click", () => {
   renderProducts();
 });
 
+const manualPanel = document.getElementById("manual-amount-panel");
+const btnToggleManual = document.getElementById("btn-toggle-manual");
+const btnCloseManual = document.getElementById("btn-close-manual");
+
+if (btnToggleManual && manualPanel) {
+  btnToggleManual.addEventListener("click", () => {
+    const opening = manualPanel.classList.contains("hidden");
+    manualPanel.classList.toggle("hidden", !opening);
+    if (opening) document.getElementById("custom-amount-desc")?.focus();
+  });
+}
+if (btnCloseManual && manualPanel) {
+  btnCloseManual.addEventListener("click", () => manualPanel.classList.add("hidden"));
+}
+
+const customerInput = document.getElementById("customer-name-input");
+const staffInput = document.getElementById("staff-name-input");
+const btnClearCustomer = document.getElementById("btn-clear-customer");
+const btnClearStaff = document.getElementById("btn-clear-staff");
+const ownerBadge = document.getElementById("cart-owner-badge");
+
+function updateNameUI() {
+  const cust = (customerInput?.value || "").trim();
+  const staff = (staffInput?.value || "").trim();
+  if (btnClearCustomer) btnClearCustomer.classList.toggle("hidden", !cust);
+  if (btnClearStaff) btnClearStaff.classList.toggle("hidden", !staff);
+  if (ownerBadge) {
+    const parts = [];
+    if (cust) parts.push(`Cliente: ${cust}`);
+    if (staff) parts.push(`Atiende: ${staff}`);
+    ownerBadge.textContent = parts.join(" · ");
+    ownerBadge.classList.toggle("hidden", parts.length === 0);
+  }
+}
+
+customerInput?.addEventListener("input", updateNameUI);
+staffInput?.addEventListener("input", updateNameUI);
+btnClearCustomer?.addEventListener("click", () => {
+  customerInput.value = "";
+  updateNameUI();
+  customerInput.focus();
+});
+btnClearStaff?.addEventListener("click", () => {
+  staffInput.value = "";
+  updateNameUI();
+  staffInput.focus();
+});
+updateNameUI();
+
 document.getElementById("btn-add-custom-amount").addEventListener("click", () => {
   const amtInput = document.getElementById("custom-amount-input");
   const descInput = document.getElementById("custom-amount-desc");
@@ -515,6 +564,8 @@ document.getElementById("btn-add-custom-amount").addEventListener("click", () =>
       : "Consumo directo");
   state.cart.push({ product_id: null, name: label, price: amt, qty: 1 });
   amtInput.value = "";
+  descInput.value = "";
+  if (manualPanel) manualPanel.classList.add("hidden");
   renderCart();
   renderProducts();
 });
@@ -527,10 +578,11 @@ document.getElementById("btn-gas-add-custom").addEventListener("click", () => {
   renderProducts();
 });
 
-// AR Cámara
+// AR Cámara (si existe en el DOM)
 async function startAR() {
   const box = document.getElementById("ar-container");
   const video = document.getElementById("ar-video");
+  if (!box || !video) return;
   box.classList.remove("hidden");
   renderARCards();
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -554,8 +606,8 @@ function stopAR() {
   if (box) box.classList.add("hidden");
 }
 
-document.getElementById("btn-toggle-ar").addEventListener("click", startAR);
-document.getElementById("btn-close-ar").addEventListener("click", stopAR);
+document.getElementById("btn-toggle-ar")?.addEventListener("click", startAR);
+document.getElementById("btn-close-ar")?.addEventListener("click", stopAR);
 
 function startQrCountdown(seconds) {
   if (state.qrTimerId) clearInterval(state.qrTimerId);
@@ -692,10 +744,11 @@ async function submitOrder(method) {
     }
 
     state.cart = [];
-    document.getElementById("customer-name-input").value = "";
     document.getElementById("custom-amount-desc").value = "";
+    if (manualPanel) manualPanel.classList.add("hidden");
     renderCart();
     renderProducts();
+    updateNameUI();
 
     showActiveOrder(data.order, "");
     loadPendingOrders();
@@ -861,8 +914,8 @@ async function loadPendingOrders() {
 
 document.getElementById("btn-pay-qr").addEventListener("click", () => submitOrder("qr"));
 document.getElementById("btn-pay-push").addEventListener("click", () => submitOrder("push"));
-document.getElementById("btn-ar-pay-qr").addEventListener("click", () => submitOrder("qr"));
-document.getElementById("btn-ar-pay-push").addEventListener("click", () => submitOrder("push"));
+document.getElementById("btn-ar-pay-qr")?.addEventListener("click", () => submitOrder("qr"));
+document.getElementById("btn-ar-pay-push")?.addEventListener("click", () => submitOrder("push"));
 
 // Escáner de carta con IA
 document.getElementById("form-scan-menu").addEventListener("submit", async (e) => {

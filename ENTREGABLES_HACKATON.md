@@ -13,7 +13,7 @@ En México, millones de micro-negocios informales (como puestos de quesadillas o
 
 **Yeiya Pay** es una aplicación web instalable (PWA) con backend Python/FastAPI desplegada en Railway, persistencia en la nube con Supabase y cascada multimodal de IA que convierte cualquier celular o computadora conectada a una bocina en un punto de cobro instantáneo sin comisiones mediante **CoDi® y la API de Pey**, adaptado a tres sectores sobre un mismo motor:
 
-1. **Puestos de Comida y PyMEs (con Vista de Realidad Aumentada):** El dueño toma una foto a su carta impresa o cartulina y la IA extrae precios y descripciones automáticamente. Incluye una **Vista AR sobre cámara en vivo** enfocada en mostrar exclusivamente tarjetas flotantes de precio con descripción y botones directos de pago CoDi (QR dinámico y Push), además de caja táctil rápida por folios únicos (`ORD-101`, etc.) para evitar confusiones entre clientes.
+1. **Puestos de Comida y PyMEs:** El dueño toma una foto a su carta impresa o cartulina y la IA extrae precios y descripciones automáticamente. Permite sumar platillos o montos manuales con nombre del cliente y generar cobros inmediatos por folios únicos (`ORD-101`, etc.) para evitar confusiones.
 2. **Gasolineras (Despacho Seguro con Bocina):** El sistema opera desde la zona segura de caja conectado a una bocina de isla. Al confirmarse el cobro ligado a una bomba específica, la bocina anuncia automáticamente por voz neural: *"Bomba 4 pagó X pesos, favor de despachar"*.
 3. **Combis / Transporte Público:** Genera boletos digitales con folio único y tarifa bloqueada dentro del QR dinámico por tramo/kilómetro para evitar que el pasajero pague de menos.
 
@@ -28,8 +28,7 @@ El backend autenticado con Bearer Token genera códigos **QR CoDi dinámicos** (
 2. **Activar la bocina/voz:** En la barra superior derecha, elegir voz (**Dalia** o **Jorge**) y hacer clic en **"Silencio"** para cambiarlo a **"Bocina Activa"** y habilitar el audio en tiempo real. *(Opcional: probar el selector de 3 temas visuales: Lavanda + Negro, Morado + Negro o Lavanda Pastel).*
 3. **Verificar el motor en los 3 usos:**
    * **Pestaña "Puesto de Comida":**
-     * Seleccionar uno o más productos (por ejemplo, *"Prueba Real 1 Centavo"* de `$0.01 MXN` o armar una cuenta) o hacer clic en **"Abrir Vista AR (Precios + CoDi)"** para ver las tarjetas flotantes de precio y descripción sobre la cámara en vivo junto con los botones de pago CoDi.
-     * Presionar **"Cobrar con QR CoDi"** *(recomendado para prueba inmediata; **CoDi Push** vía `POST /codi/pn` también está disponible ingresando un celular de 10 dígitos que tenga CoDi activo en su banco)*.
+     * Seleccionar uno o más productos (por ejemplo, *"Prueba Real 1 Centavo"* de `$0.01 MXN` o usar **"+ Ingresar cantidad manual"**), escribir opcionalmente el nombre del cliente y presionar **"Cobrar con QR CoDi"**. *(**CoDi Push** vía `POST /codi/pn` también está disponible ingresando un celular de 10 dígitos que tenga CoDi activo en su banco)*.
    * **Pestaña "Gasolinera":**
      * Elegir una bomba (ej. `Bomba 4`), seleccionar un monto (o `Prueba Bomba $0.01`) y presionar **"Cobrar con QR CoDi"**.
    * **Pestaña "Combi / Ruta":**
@@ -48,7 +47,7 @@ El backend autenticado con Bearer Token genera códigos **QR CoDi dinámicos** (
 * **Infraestructura de pagos:** API CoDi de **Pey** (`https://api.pey.mx`) y librería oficial **`standardwebhooks`** para verificación criptográfica de webhooks.
 * **Backend y librerías Python:** `FastAPI`, `Uvicorn`, `HTTPX`, `QRCode` / `Pillow`, `edge-tts` (síntesis neural de voz en español de México), `python-dotenv`, base de datos dual `Supabase (PostgreSQL REST)` / `SQLite3`, hospedado en **Railway**.
 * **Inteligencia Artificial:** Cascada multimodal con **Google Gemini (`gemini-3.8-flash`) → Cerebras (`qwen-3.8-27b`) → NVIDIA NIM (`nvidia/nemotron-3.5-super-vl-120b-a12b`)** para extracción opcional de precios desde fotografía de cartas físicas; asistencia de IA durante el desarrollo para estructuración de código y pruebas.
-* **Frontend (PWA):** HTML5, CSS3 (glassmorphism y 3 temas persistentes) y JavaScript puro instalable como Progressive Web App (`manifest.json` + `service-worker.js`), usando `MediaDevices getUserMedia` para cámara en Vista AR, `WebSockets` para tiempo real, `edge-tts` y `Web Speech API` como respaldo de voz.
+* **Frontend (PWA):** HTML5, CSS3 (glassmorphism y 3 temas persistentes) y JavaScript puro instalable como Progressive Web App (`manifest.json` + `service-worker.js`), usando `WebSockets` para tiempo real, `edge-tts` y `Web Speech API` como respaldo de voz.
 * **Todo el código de aplicación** (`app/`, `static/`, `tests/`) fue desarrollado sustancialmente durante el periodo del Hackatón México 2026.
 
 ---
@@ -57,9 +56,9 @@ El backend autenticado con Bearer Token genera códigos **QR CoDi dinámicos** (
 
 * **0:00 – 0:25 | El Problema en México:**
   * *"En México, millones de puestos de comida, combis y gasolineras no pueden usar terminales bancarias por comisiones del 3.5% al 4%, sufren capturas falsas de SPEI y no pueden revisar el celular mientras despachan o cocinan. Presentamos **Yeiya Pay**: un solo motor sobre CoDi y Pey con 0% comisión, comprobante verificable y confirmación por voz."*
-* **0:25 – 1:15 | Uso 1: Puesto de Comida + Vista AR + Guía para Dueños:**
+* **0:25 – 1:15 | Uso 1: Puesto de Comida + Escáner IA + Guía para Dueños:**
   * Muestra brevemente la pestaña **"Cuenta y Ahorro"** (guía para abrir cuenta + calculadora).
-  * Entra a **"Puesto de Comida"**, abre **"Vista AR"** (muestra cámara en vivo con tarjetas solo de precio y descripción + botones CoDi).
+  * Entra a **"Puesto de Comida"**, muestra el menú rápido (y escáner IA / cantidad manual + nombre del cliente).
   * Activa la bocina arriba (**Dalia** o **Jorge**), selecciona `$0.01`, genera el **QR CoDi real con Pey**.
 * **1:15 – 2:10 | Pago Real en Vivo + Reacción por Webhook + Comprobante (LA PARTE MÁS IMPORTANTE):**
   * Graba en vivo tu celular abriendo tu app del banco, escaneando el QR de `$0.01` en pantalla y autorizando el pago.
