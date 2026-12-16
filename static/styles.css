@@ -525,14 +525,15 @@ input:focus { outline: none; border-color: var(--lav-500); background: var(--car
 .clear-inline-link {
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--lav-600);
   font-family: inherit;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
+  text-decoration: underline;
   cursor: pointer;
-  padding: 0;
+  padding: 0.1rem 0.25rem;
 }
-.clear-inline-link:hover { color: var(--ink); }
+.clear-inline-link:hover { color: var(--danger); }
 
 .name-fields-grid {
   display: grid;
@@ -546,10 +547,18 @@ input:focus { outline: none; border-color: var(--lav-500); background: var(--car
   gap: 0.22rem;
 }
 
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .mini-label {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--muted);
+  line-height: 1.25;
 }
 
 .input-with-x {

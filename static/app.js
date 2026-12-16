@@ -494,8 +494,42 @@ document.getElementById("btn-quick-penny").addEventListener("click", () => {
   renderProducts();
 });
 
+const customerInput = document.getElementById("customer-name-input");
+const phoneInput = document.getElementById("push-phone");
+const btnClearCustomer = document.getElementById("btn-clear-customer");
+const btnClearStaff = document.getElementById("btn-clear-staff");
+const btnClearPhone = document.getElementById("btn-clear-phone");
+const ownerBadge = document.getElementById("cart-owner-badge");
+
+function updateNameUI() {
+  const cust = (customerInput?.value || "").trim();
+  const staff = (staffInput?.value || "").trim();
+  const phone = (phoneInput?.value || "").trim();
+  if (btnClearCustomer) btnClearCustomer.classList.toggle("hidden", !cust);
+  if (btnClearStaff) btnClearStaff.classList.toggle("hidden", !staff);
+  if (btnClearPhone) btnClearPhone.classList.toggle("hidden", !phone);
+  if (ownerBadge) {
+    const parts = [];
+    if (cust) parts.push(`Cliente: ${cust}`);
+    if (staff) parts.push(`Atiende: ${staff}`);
+    ownerBadge.textContent = parts.join(" · ");
+    ownerBadge.classList.toggle("hidden", parts.length === 0);
+  }
+}
+
 document.getElementById("btn-clear-cart").addEventListener("click", () => {
   state.cart = [];
+  const descEl = document.getElementById("custom-amount-desc");
+  const amtEl = document.getElementById("custom-amount-input");
+  if (descEl) descEl.value = "";
+  if (amtEl) amtEl.value = "";
+  if (phoneInput) phoneInput.value = "";
+  if (manualPanel) manualPanel.classList.add("hidden");
+  if (state.activeOrder && state.activeOrder.status !== "PENDING") {
+    state.activeOrder = null;
+    document.getElementById("active-order-card")?.classList.add("hidden");
+  }
+  updateNameUI();
   renderCart();
   renderProducts();
 });
@@ -515,27 +549,9 @@ if (btnCloseManual && manualPanel) {
   btnCloseManual.addEventListener("click", () => manualPanel.classList.add("hidden"));
 }
 
-const customerInput = document.getElementById("customer-name-input");
-const btnClearCustomer = document.getElementById("btn-clear-customer");
-const btnClearStaff = document.getElementById("btn-clear-staff");
-const ownerBadge = document.getElementById("cart-owner-badge");
-
-function updateNameUI() {
-  const cust = (customerInput?.value || "").trim();
-  const staff = (staffInput?.value || "").trim();
-  if (btnClearCustomer) btnClearCustomer.classList.toggle("hidden", !cust);
-  if (btnClearStaff) btnClearStaff.classList.toggle("hidden", !staff);
-  if (ownerBadge) {
-    const parts = [];
-    if (cust) parts.push(`Cliente: ${cust}`);
-    if (staff) parts.push(`Atiende: ${staff}`);
-    ownerBadge.textContent = parts.join(" · ");
-    ownerBadge.classList.toggle("hidden", parts.length === 0);
-  }
-}
-
 customerInput?.addEventListener("input", updateNameUI);
 staffInput?.addEventListener("input", updateNameUI);
+phoneInput?.addEventListener("input", updateNameUI);
 btnClearCustomer?.addEventListener("click", () => {
   customerInput.value = "";
   updateNameUI();
@@ -546,6 +562,11 @@ btnClearStaff?.addEventListener("click", () => {
   localStorage.setItem("yeiya_staff_name", "");
   updateNameUI();
   staffInput.focus();
+});
+btnClearPhone?.addEventListener("click", () => {
+  phoneInput.value = "";
+  updateNameUI();
+  phoneInput.focus();
 });
 updateNameUI();
 

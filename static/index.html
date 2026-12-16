@@ -334,23 +334,29 @@
 
         <div class="name-fields-grid mt-sm">
           <div class="input-clear-wrap">
-            <label class="mini-label" for="customer-name-input">Nombre del cliente</label>
-            <div class="input-with-x">
-              <input id="customer-name-input" type="text" maxlength="40" placeholder="Ej. Luis" />
-              <button id="btn-clear-customer" class="clear-x-btn hidden" type="button" title="Limpiar nombre del cliente" aria-label="Limpiar nombre del cliente">✕</button>
+            <div class="label-row">
+              <label class="mini-label" for="customer-name-input">Nombre del cliente</label>
+              <button id="btn-clear-customer" class="clear-inline-link hidden" type="button">Limpiar</button>
             </div>
+            <input id="customer-name-input" type="text" maxlength="40" placeholder="Ej. Luis" />
           </div>
           <div class="input-clear-wrap">
-            <label class="mini-label" for="staff-name-input">Atendió</label>
-            <div class="input-with-x">
-              <input id="staff-name-input" type="text" maxlength="30" placeholder="Ej. Ana" />
-              <button id="btn-clear-staff" class="clear-x-btn hidden" type="button" title="Limpiar nombre de quien atendió" aria-label="Limpiar nombre de quien atendió">✕</button>
+            <div class="label-row">
+              <label class="mini-label" for="staff-name-input">Atendió</label>
+              <button id="btn-clear-staff" class="clear-inline-link hidden" type="button">Limpiar</button>
             </div>
+            <input id="staff-name-input" type="text" maxlength="30" placeholder="Ej. Ana" />
           </div>
         </div>
 
         <div class="stack-form mt-sm">
-          <input id="push-phone" type="tel" maxlength="10" placeholder="Celular 10 dígitos (solo CoDi Push)" />
+          <div class="input-clear-wrap">
+            <div class="label-row">
+              <label class="mini-label" for="push-phone">Para poder enviar notificación mediante Push ingresa el celular</label>
+              <button id="btn-clear-phone" class="clear-inline-link hidden" type="button">Limpiar</button>
+            </div>
+            <input id="push-phone" type="tel" maxlength="10" placeholder="Celular a 10 dígitos (ej. 5512345678)" />
+          </div>
           <button id="btn-pay-qr" class="btn btn-lav-primary btn-lg" type="button">Cobrar con QR CoDi</button>
           <button id="btn-pay-push" class="btn btn-lav-soft" type="button">Enviar CoDi Push a celular</button>
         </div>

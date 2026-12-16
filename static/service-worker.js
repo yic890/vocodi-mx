@@ -1,4 +1,4 @@
-const CACHE_NAME = "yeiya-pay-v5";
+const CACHE_NAME = "yeiya-pay-v6";
 const SHELL_FILES = [
   "/",
   "/static/styles.css",
