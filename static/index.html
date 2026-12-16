@@ -350,15 +350,18 @@
         </div>
 
         <div class="stack-form mt-sm">
-          <div class="input-clear-wrap">
-            <div class="label-row">
-              <label class="mini-label" for="push-phone">Para poder enviar notificación mediante Push ingresa el celular</label>
-              <button id="btn-clear-phone" class="clear-inline-link hidden" type="button">Limpiar</button>
-            </div>
-            <input id="push-phone" type="tel" maxlength="10" placeholder="Celular a 10 dígitos (ej. 5512345678)" />
-          </div>
           <button id="btn-pay-qr" class="btn btn-lav-primary btn-lg" type="button">Cobrar con QR CoDi</button>
-          <button id="btn-pay-push" class="btn btn-lav-soft" type="button">Enviar CoDi Push a celular</button>
+
+          <div class="push-section">
+            <div class="input-clear-wrap">
+              <div class="label-row">
+                <label class="mini-label" for="push-phone">Para pagar mediante CoDi Push es necesario ingresar el número celular del cliente:</label>
+                <button id="btn-clear-phone" class="clear-inline-link hidden" type="button">Limpiar</button>
+              </div>
+              <input id="push-phone" type="tel" maxlength="10" placeholder="Celular a 10 dígitos (ej. 5512345678)" />
+            </div>
+            <button id="btn-pay-push" class="btn btn-lav-soft" type="button">Enviar CoDi Push a celular</button>
+          </div>
         </div>
       </div>
 

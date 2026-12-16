@@ -589,6 +589,17 @@ input:focus { outline: none; border-color: var(--lav-500); background: var(--car
 }
 .clear-x-btn:hover { background: var(--danger-soft); color: var(--danger); }
 
+.push-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--lav-50);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 0.7rem;
+  margin-top: 0.15rem;
+}
+
 .push-info-box {
   margin-top: 0.6rem;
   background: var(--lav-50);

@@ -227,7 +227,7 @@ def test_pwa_manifest_and_health(tmp_path: Path, monkeypatch):
 
             sw = await client.get("/service-worker.js")
             assert sw.status_code == 200
-            assert "yeiya-pay-v6" in sw.text
+            assert "yeiya-pay-v7" in sw.text
 
             icon_png = await client.get("/static/icon-192.png")
             assert icon_png.status_code == 200
